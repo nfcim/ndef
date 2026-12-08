@@ -126,9 +126,9 @@ class TextRecord extends WellKnownRecord {
       // decode UTF-16 manually
       var bytes = textPayload;
       Endianness end;
-      if (bytes[0] == 0xFF) {
+      if (bytes[0] == 0xFF && bytes[1] == 0xFE) {
         end = Endianness.Little;
-      } else if (bytes[1] == 0xFE) {
+      } else if (bytes[0] == 0xFE && bytes[1] == 0xFF) {
         end = Endianness.Big;
       } else {
         throw ArgumentError("Unknown BOM in UTF-16 encoded string.");

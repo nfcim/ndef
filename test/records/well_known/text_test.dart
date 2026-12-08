@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:test/test.dart';
 
 import 'package:ndef/ndef.dart';
@@ -33,6 +35,39 @@ void main() {
 
       testParse(hexStrings, messages);
       testGenerate(hexStrings, messages);
+    });
+
+    test('decode UTF-16 with a big-endian byte order mark', () {
+      // Status byte 0x82: UTF-16 flag, language length 2. Text is the
+      // big-endian BOM (FE FF) followed by "Hi".
+      var hexStrings = [
+        "d1010954" "82656e" "feff00480069",
+      ];
+      var messages = [
+        [
+          TextRecord(
+            language: 'en',
+            text: 'Hi',
+            encoding: TextEncoding.UTF16,
+          ),
+        ],
+      ];
+
+      testParse(hexStrings, messages);
+    });
+
+    test('decode UTF-16 without a byte order mark throws', () {
+      // FF 00 is not a byte order mark, so this must not be read as UTF-16LE.
+      expect(
+        () => decodePartialNdefMessage(
+          TypeNameFormat.nfcWellKnown,
+          Uint8List.fromList([0x54]),
+          Uint8List.fromList(
+            [0x82, 0x65, 0x6E, 0xFF, 0x00, 0x48, 0x00, 0x69, 0x00],
+          ),
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('payload length > 255 bytes', () {
