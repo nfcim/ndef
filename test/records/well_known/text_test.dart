@@ -105,6 +105,40 @@ void main() {
       expect(record.text, '\uFF21i');
     });
 
+    test('decode UTF-16 with a high surrogate not followed by a low one throws', () {
+      expect(
+        () => decodePartialNdefMessage(
+          TypeNameFormat.nfcWellKnown,
+          Uint8List.fromList([0x54]),
+          Uint8List.fromList([0x82, 0x65, 0x6E, 0xD8, 0x00, 0x00, 0x41]),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('decode UTF-16 with a truncated surrogate pair throws', () {
+      // Text is D8 3D, a high surrogate with no low surrogate after it.
+      expect(
+        () => decodePartialNdefMessage(
+          TypeNameFormat.nfcWellKnown,
+          Uint8List.fromList([0x54]),
+          Uint8List.fromList([0x82, 0x65, 0x6E, 0xD8, 0x3D]),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('decode big-endian UTF-16 with a valid surrogate pair', () {
+      // Text is the big-endian BOM (FE FF), then U+1F601 as D8 3D DE 01.
+      var record = decodePartialNdefMessage(
+        TypeNameFormat.nfcWellKnown,
+        Uint8List.fromList([0x54]),
+        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFE, 0xFF, 0xD8, 0x3D, 0xDE, 0x01]),
+      ) as TextRecord;
+
+      expect(record.text, '\u{1F601}');
+    });
+
     test('decode UTF-16 with an odd number of bytes throws', () {
       expect(
         () => decodePartialNdefMessage(

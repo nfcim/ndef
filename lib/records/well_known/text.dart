@@ -146,9 +146,15 @@ class TextRecord extends WellKnownRecord {
             ? (bytes[i + 1] << 8) + bytes[i]
             : (bytes[i] << 8) + bytes[i + 1];
         if (0xD800 <= firstWord && firstWord <= 0xDBFF) {
+          if (i + 4 > bytes.length) {
+            throw FormatException('Truncated UTF-16 surrogate pair.');
+          }
           int secondWord = end == Endianness.Little
               ? (bytes[i + 3] << 8) + bytes[i + 2]
               : (bytes[i + 2] << 8) + bytes[i + 3];
+          if (secondWord < 0xDC00 || secondWord > 0xDFFF) {
+            throw FormatException('Invalid UTF-16 surrogate pair.');
+          }
           int charCode =
               ((firstWord - 0xD800) << 10) + (secondWord - 0xDC00) + 0x10000;
           buffer.writeCharCode(charCode);
