@@ -56,17 +56,63 @@ void main() {
       testParse(hexStrings, messages);
     });
 
-    test('decode UTF-16 without a byte order mark throws', () {
-      // FF 00 is not a byte order mark, so this must not be read as UTF-16LE.
+    test('decode UTF-16 with a BOM followed by a leading U+FEFF', () {
+      // Status byte 0x82: UTF-16 flag, language length 2. Text is the
+      // big-endian BOM (FE FF), then U+FEFF (FE FF), then "H". Only the first
+      // two bytes are the BOM, so U+FEFF must be kept.
+      var record = decodePartialNdefMessage(
+        TypeNameFormat.nfcWellKnown,
+        Uint8List.fromList([0x54]),
+        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFE, 0xFF, 0xFE, 0xFF, 0x00, 0x48]),
+      ) as TextRecord;
+
+      expect(record.text, '\uFEFFH');
+    });
+
+    test('decode UTF-16 with a little-endian byte order mark', () {
+      // Status byte 0x82: UTF-16 flag, language length 2. Text is the
+      // little-endian BOM (FF FE) followed by "Hi".
+      var record = decodePartialNdefMessage(
+        TypeNameFormat.nfcWellKnown,
+        Uint8List.fromList([0x54]),
+        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFF, 0xFE, 0x48, 0x00, 0x69, 0x00]),
+      ) as TextRecord;
+
+      expect(record.text, 'Hi');
+    });
+
+    test('decode UTF-16 without a byte order mark as big-endian', () {
+      // Status byte 0x82: UTF-16 flag, language length 2. Text is "Hi" with
+      // no BOM, so it is big-endian.
+      var record = decodePartialNdefMessage(
+        TypeNameFormat.nfcWellKnown,
+        Uint8List.fromList([0x54]),
+        Uint8List.fromList([0x82, 0x65, 0x6E, 0x00, 0x48, 0x00, 0x69]),
+      ) as TextRecord;
+
+      expect(record.text, 'Hi');
+    });
+
+    test('decode UTF-16 without a byte order mark that starts with FF', () {
+      // U+FF21 (fullwidth "A") is FF 21 in big-endian. It must not be read as
+      // a little-endian BOM, which needs FF FE.
+      var record = decodePartialNdefMessage(
+        TypeNameFormat.nfcWellKnown,
+        Uint8List.fromList([0x54]),
+        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFF, 0x21, 0x00, 0x69]),
+      ) as TextRecord;
+
+      expect(record.text, '\uFF21i');
+    });
+
+    test('decode UTF-16 with an odd number of bytes throws', () {
       expect(
         () => decodePartialNdefMessage(
           TypeNameFormat.nfcWellKnown,
           Uint8List.fromList([0x54]),
-          Uint8List.fromList(
-            [0x82, 0x65, 0x6E, 0xFF, 0x00, 0x48, 0x00, 0x69, 0x00],
-          ),
+          Uint8List.fromList([0x82, 0x65, 0x6E, 0x00, 0x48, 0x00]),
         ),
-        throwsArgumentError,
+        throwsFormatException,
       );
     });
 

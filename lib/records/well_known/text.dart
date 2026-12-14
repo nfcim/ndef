@@ -125,16 +125,23 @@ class TextRecord extends WellKnownRecord {
     } else if (encoding == TextEncoding.UTF16) {
       // decode UTF-16 manually
       var bytes = textPayload;
-      Endianness end;
-      if (bytes[0] == 0xFF && bytes[1] == 0xFE) {
-        end = Endianness.Little;
-      } else if (bytes[0] == 0xFE && bytes[1] == 0xFF) {
-        end = Endianness.Big;
-      } else {
-        throw ArgumentError("Unknown BOM in UTF-16 encoded string.");
+      if (bytes.length.isOdd) {
+        throw FormatException('Invalid UTF-16 byte length.');
+      }
+      // NFC Forum Text RTD 1.0, section 3.4: without a BOM, the text is
+      // big-endian.
+      var end = Endianness.Big;
+      var offset = 0;
+      if (bytes.length >= 2) {
+        if (bytes[0] == 0xFF && bytes[1] == 0xFE) {
+          end = Endianness.Little;
+          offset = 2;
+        } else if (bytes[0] == 0xFE && bytes[1] == 0xFF) {
+          offset = 2;
+        }
       }
       StringBuffer buffer = StringBuffer();
-      for (int i = 2; i < bytes.length;) {
+      for (int i = offset; i < bytes.length;) {
         int firstWord = end == Endianness.Little
             ? (bytes[i + 1] << 8) + bytes[i]
             : (bytes[i] << 8) + bytes[i + 1];
