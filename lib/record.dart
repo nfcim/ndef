@@ -285,6 +285,13 @@ class NDEFRecord {
     if (tnf == TypeNameFormat.empty) return EmptyRecord();
     if (tnf == TypeNameFormat.unknown) return UnknownRecord();
     if (tnf == TypeNameFormat.nfcWellKnown) {
+      if (classType == ServiceParameterRecord.classType) {
+        return ServiceParameterRecord();
+      }
+      if (classType == ServiceSelectRecord.classType) {
+        return ServiceSelectRecord();
+      }
+      if (classType == TnepStatusRecord.classType) return TnepStatusRecord();
       if (classType == UriRecord.classType) {
         record = UriRecord();
       } else if (classType == TextRecord.classType) {
