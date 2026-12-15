@@ -18,6 +18,7 @@ export 'record.dart';
 export 'records/absolute_uri.dart';
 export 'records/external/android_application.dart';
 export 'records/external/external.dart';
+export 'records/media/calendar.dart';
 export 'records/media/bluetooth.dart';
 export 'records/media/mime.dart';
 export 'records/media/vcard.dart';

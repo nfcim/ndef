@@ -316,6 +316,7 @@ class NDEFRecord {
         record = WellKnownRecord();
       }
     } else if (tnf == TypeNameFormat.media) {
+      if (classType == CalendarRecord.classType) return CalendarRecord();
       if (classType == BluetoothEasyPairingRecord.classType) {
         record = BluetoothEasyPairingRecord();
       } else if (classType == BluetoothLowEnergyRecord.classType) {
