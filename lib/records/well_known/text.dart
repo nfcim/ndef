@@ -69,7 +69,7 @@ class TextRecord extends WellKnownRecord {
     }
   }
 
-  /// Gets the language code.
+  /// Gets the language code. Encoding uses 'en' when omitted.
   String? get language {
     return _language;
   }
@@ -77,7 +77,7 @@ class TextRecord extends WellKnownRecord {
   /// Sets the language code (must be between 1 and 63 characters).
   set language(String? language) {
     if (language != null && (language.length >= 64 || language.isEmpty)) {
-      throw RangeError.range(language.length, 1, 64);
+      throw RangeError.range(language.length, 1, 63);
     }
     _language = language;
   }
@@ -94,16 +94,18 @@ class TextRecord extends WellKnownRecord {
 
   @override
   Uint8List get payload {
-    List<int> languagePayload = utf8.encode(language!);
+    final languagePayload = ascii.encode(language ?? 'en');
+    final content = text;
+    if (content == null) throw ArgumentError.notNull('text');
     late List<int> textPayload;
     late int encodingFlag;
     if (encoding == TextEncoding.UTF8) {
-      textPayload = utf8.encode(text!);
+      textPayload = utf8.encode(content);
       encodingFlag = 0;
     } else if (encoding == TextEncoding.UTF16) {
       // use UTF-16 LE only in encoding
       List<int> encodedChar = [0xFEFF];
-      encodedChar.addAll(text!.codeUnits);
+      encodedChar.addAll(content.codeUnits);
       textPayload = Uint16List.fromList(encodedChar).buffer.asUint8List();
       encodingFlag = 1;
     }
@@ -130,7 +132,7 @@ class TextRecord extends WellKnownRecord {
 
     var languagePayload = stream.readBytes(languagePayloadLength);
     var textPayload = stream.readAll();
-    language = utf8.decode(languagePayload);
+    language = ascii.decode(languagePayload);
 
     if (encoding == TextEncoding.UTF8) {
       text = utf8.decode(textPayload);

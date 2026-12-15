@@ -6,6 +6,17 @@ import 'package:ndef/ndef.dart';
 import '../../helpers.dart';
 
 void main() {
+  test(
+    'text defaults to English and missing content gives an argument error',
+    () {
+      final encoded = encodeNdefMessage([TextRecord(text: 'Hello')]);
+      expect(
+        (decodeRawNdefMessage(encoded).single as TextRecord).language,
+        'en',
+      );
+      expect(() => TextRecord().encode(), throwsArgumentError);
+    },
+  );
   group('TextRecord', () {
     test('encode and decode UTF-8', () {
       var hexStrings = ["d1010f5402656e48656c6c6f20576f726c6421"];
