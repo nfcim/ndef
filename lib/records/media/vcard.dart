@@ -148,9 +148,55 @@ class VCardRecord extends MimeRecord {
     return str;
   }
 
+  // Retain the original text, including folding and fields outside our model.
+  String? _source;
+  String? _snapshot;
+  final _properties = <String, List<String>>{};
+
+  // A quoted parameter (such as a URI) can itself contain a colon.
+  static int _separator(String line) {
+    var quoted = false;
+    for (var i = 0; i < line.length; i++) {
+      if (line[i] == '"') quoted = !quoted;
+      if (!quoted && line[i] == ':') return i;
+    }
+    return -1;
+  }
+
+  /// Unmodeled properties including their parameters and values.
+  final List<String> extraProperties = [];
+
+  // Keep the original parameters for a property when editing its value.
+  String _withMetadata(String line, int index) {
+    final separator = _separator(line);
+    final header = line.substring(0, separator);
+    final key = header.split(';').first;
+    final original = _properties[key];
+    if (original == null || index >= original.length) return line;
+    final oldLine = original[index];
+    final oldHeader = oldLine.substring(0, _separator(oldLine));
+    final oldParams = oldHeader.split(';').skip(1).join(';');
+    var prefix = oldHeader;
+    if (key == 'TEL' || key == 'ADR') {
+      final oldType = _extractTypeParam(oldParams);
+      final newType = _extractTypeParam(header.split(';').skip(1).join(';'));
+      if (oldType != newType) {
+        final params = oldHeader.split(';');
+        params.removeWhere(
+          (p) =>
+              p.toUpperCase().startsWith('TYPE=') ||
+              p.toUpperCase() == oldType?.toUpperCase(),
+        );
+        if (newType != null) params.add('TYPE=$newType');
+        prefix = params.join(';');
+      }
+    }
+    return prefix + line.substring(separator);
+  }
+
   /// Builds a vCard string from the structured properties.
   String _buildVCard() {
-    if (formattedName == null && name == null) {
+    if (formattedName == null && name == null && _source == null) {
       throw ArgumentError(
         'At least formattedName or name is required for a vCard record',
       );
@@ -200,6 +246,15 @@ class VCardRecord extends MimeRecord {
       lines.add('NOTE:${_escapeValue(note!)}');
     }
 
+    final counts = <String, int>{};
+    for (var i = 1; i < lines.length; i++) {
+      final line = lines[i];
+      final key = line.substring(0, _separator(line)).split(';').first;
+      final index = counts[key] ?? 0;
+      lines[i] = _withMetadata(line, index);
+      counts[key] = index + 1;
+    }
+    lines.addAll(extraProperties);
     lines.add('END:VCARD');
     return lines.join('\r\n');
   }
@@ -212,6 +267,9 @@ class VCardRecord extends MimeRecord {
 
     final lines = unfolded.split(RegExp(r'\r?\n'));
 
+    _properties.clear();
+    extraProperties.clear();
+    version = '3.0';
     // Reset fields
     formattedName = null;
     name = null;
@@ -224,11 +282,10 @@ class VCardRecord extends MimeRecord {
     note = null;
 
     for (var line in lines) {
-      line = line.trim();
       if (line.isEmpty) continue;
 
       // Parse property name and value, handling parameters
-      final colonIndex = line.indexOf(':');
+      final colonIndex = _separator(line);
       if (colonIndex < 0) continue;
 
       final propertyPart = line.substring(0, colonIndex);
@@ -243,6 +300,8 @@ class VCardRecord extends MimeRecord {
           ? propertyPart.substring(semicolonIndex + 1)
           : '';
 
+      if (propertyName == 'BEGIN' || propertyName == 'END') continue;
+      (_properties[propertyName] ??= []).add(line);
       switch (propertyName) {
         case 'VERSION':
           version = value;
@@ -275,6 +334,8 @@ class VCardRecord extends MimeRecord {
         case 'NOTE':
           note = _unescapeValue(value);
           break;
+        default:
+          extraProperties.add(line);
       }
     }
   }
@@ -282,7 +343,7 @@ class VCardRecord extends MimeRecord {
   @override
   Uint8List? get payload {
     final vcardString = _buildVCard();
-    return Uint8List.fromList(utf8.encode(vcardString));
+    return utf8.encode(vcardString == _snapshot ? _source! : vcardString);
   }
 
   @override
@@ -292,7 +353,9 @@ class VCardRecord extends MimeRecord {
     }
 
     final vcardString = utf8.decode(payload);
+    _source = vcardString;
     _parseVCard(vcardString);
+    _snapshot = _buildVCard();
   }
 }
 

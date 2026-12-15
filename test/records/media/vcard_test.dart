@@ -5,6 +5,25 @@ import 'package:test/test.dart';
 import 'package:ndef/ndef.dart';
 
 void main() {
+  test('preserves original vCard and parameters when editing', () {
+    final source = utf8.encode(
+      'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Test\r\n'
+      'EMAIL;TYPE=WORK:a@example.com\r\nBDAY:2000-01-01\r\n'
+      'TEL;TYPE=CELL;PREF=1:123\r\nX-LABEL:one\r\n two\r\nEND:VCARD\r\n',
+    );
+    final card = VCardRecord()..payload = source;
+    expect(card.payload, source);
+    expect(card.extraProperties, ['BDAY:2000-01-01', 'X-LABEL:onetwo']);
+    card.emails[0] = 'b@example.com';
+    card.phones.first.number = '234';
+    final text = utf8.decode(card.payload!);
+    expect(text, contains('EMAIL;TYPE=WORK:b@example.com'));
+    expect(text, contains('TEL;TYPE=CELL;PREF=1:234'));
+    expect(text, contains('BDAY:2000-01-01'));
+    card.payload = utf8.encode('FN:Other');
+    expect(card.extraProperties, isEmpty);
+    expect(card.emails, isEmpty);
+  });
   test('vcard record construction with basic fields', () {
     var record = VCardRecord(
       formattedName: 'John Doe',
