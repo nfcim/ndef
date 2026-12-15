@@ -78,8 +78,8 @@ class DeviceInformationRecord extends WellKnownRecord {
   /// The version string of the device.
   String? versionString;
 
-  /// The UUID as raw bytes.
-  late Uint8List uuidData;
+  /// The UUID as raw bytes, or an empty list if absent.
+  Uint8List uuidData = Uint8List(0);
 
   /// Additional undefined data elements.
   late List<DataElement> undefinedData;
@@ -99,9 +99,9 @@ class DeviceInformationRecord extends WellKnownRecord {
     this.undefinedData = undefinedData ?? [];
   }
 
-  /// Gets the UUID as a formatted string.
+  /// Gets the UUID as a formatted string, or an empty string if absent.
   String get uuid {
-    return Uuid.unparse(uuidData);
+    return uuidData.isEmpty ? '' : Uuid.unparse(uuidData);
   }
 
   /// Sets the UUID from a formatted string.
@@ -122,7 +122,7 @@ class DeviceInformationRecord extends WellKnownRecord {
   Uint8List? get payload {
     if (!(vendorName != null && modelName != null)) {
       throw ArgumentError(
-        "Decoding requires the manufacturer and model name TLVs",
+        "Encoding requires the manufacturer and model name TLVs",
       );
     }
     var payload = <int>[];
@@ -131,9 +131,11 @@ class DeviceInformationRecord extends WellKnownRecord {
     _addEncodedData(vendorName, 0, payload);
     _addEncodedData(modelName, 1, payload);
     _addEncodedData(uniqueName, 2, payload);
-    payload.add(3);
-    payload.add(uuidData.length);
-    payload.addAll(uuidData);
+    if (uuidData.isNotEmpty) {
+      payload.add(3);
+      payload.add(uuidData.length);
+      payload.addAll(uuidData);
+    }
     _addEncodedData(versionString, 4, payload);
 
     // undefined data
@@ -149,6 +151,9 @@ class DeviceInformationRecord extends WellKnownRecord {
   @override
   set payload(Uint8List? payload) {
     ByteStream stream = ByteStream(payload!);
+    String? vendorName, modelName, uniqueName, versionString;
+    var uuidData = Uint8List(0);
+    final undefinedData = <DataElement>[];
     while (!stream.isEnd()) {
       int type = stream.readByte();
       int length = stream.readByte();
@@ -174,10 +179,16 @@ class DeviceInformationRecord extends WellKnownRecord {
           break;
       }
     }
-    if (!(vendorName != null && modelName != null)) {
+    if (vendorName == null || modelName == null) {
       throw ArgumentError(
         "Decoding requires the manufacturer and model name TLVs",
       );
     }
+    this.vendorName = vendorName;
+    this.modelName = modelName;
+    this.uniqueName = uniqueName;
+    this.uuidData = uuidData;
+    this.versionString = versionString;
+    this.undefinedData = undefinedData;
   }
 }
