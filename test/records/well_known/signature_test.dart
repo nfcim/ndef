@@ -7,9 +7,7 @@ import '../../helpers.dart';
 void main() {
   group('SignatureRecord', () {
     test('encode and decode empty signature', () {
-      var hexStrings = [
-        "d10306536967200002000000",
-      ];
+      var hexStrings = ["d10306536967200002000000"];
       var messages = [
         [SignatureRecord()],
       ];

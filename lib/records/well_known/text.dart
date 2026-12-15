@@ -167,7 +167,8 @@ class TextRecord extends WellKnownRecord {
               'High surrogate not followed by a low surrogate.',
             );
           }
-          int charCode = ((firstWord - _highSurrogates.start) << 10) +
+          int charCode =
+              ((firstWord - _highSurrogates.start) << 10) +
               (secondWord - _lowSurrogates.start) +
               0x10000;
           buffer.writeCharCode(charCode);

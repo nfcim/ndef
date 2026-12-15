@@ -51,10 +51,7 @@ class _Address {
       }
       addr = Uint8List.fromList(bts);
     } else {
-      throw FormatException(
-        "Invalid Bluetooth address format",
-        address,
-      );
+      throw FormatException("Invalid Bluetooth address format", address);
     }
   }
 }
@@ -832,10 +829,7 @@ class BluetoothEasyPairingRecord extends BluetoothRecord {
   }
 
   /// Constructs a [BluetoothEasyPairingRecord] with optional [address] and [attributes].
-  BluetoothEasyPairingRecord({
-    this.address,
-    super.attributes,
-  });
+  BluetoothEasyPairingRecord({this.address, super.attributes});
 
   /// The Bluetooth device address.
   EPAddress? address;
@@ -955,7 +949,8 @@ class BluetoothEasyPairingRecord extends BluetoothRecord {
       data.add(EIR.typeNumMap[e.key]!);
       data.addAll(e.value);
     }
-    var payload = ByteUtils.intToBytes(
+    var payload =
+        ByteUtils.intToBytes(
           data.length + address!.bytes.length + 2,
           2,
           endianness: Endianness.Little,

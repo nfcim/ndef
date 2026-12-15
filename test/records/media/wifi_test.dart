@@ -17,10 +17,14 @@ void main() {
       });
 
       test('fromWscValue lookup', () {
-        expect(WifiAuthenticationType.fromWscValue(0x0020),
-            WifiAuthenticationType.wpa2Personal);
-        expect(WifiAuthenticationType.fromWscValue(0x9999),
-            WifiAuthenticationType.open);
+        expect(
+          WifiAuthenticationType.fromWscValue(0x0020),
+          WifiAuthenticationType.wpa2Personal,
+        );
+        expect(
+          WifiAuthenticationType.fromWscValue(0x9999),
+          WifiAuthenticationType.open,
+        );
         expect(WifiEncryptionType.fromWscValue(0x0008), WifiEncryptionType.aes);
       });
     });
@@ -43,14 +47,19 @@ void main() {
       test('invalid MAC address throws', () {
         expect(
           () => WifiRecord(
-              ssid: 'Test', networkKey: 'pass', macAddress: 'invalid'),
+            ssid: 'Test',
+            networkKey: 'pass',
+            macAddress: 'invalid',
+          ),
           throwsArgumentError,
         );
       });
 
       test('missing SSID throws on payload access', () {
         expect(
-            () => WifiRecord(networkKey: 'pass').payload, throwsArgumentError);
+          () => WifiRecord(networkKey: 'pass').payload,
+          throwsArgumentError,
+        );
       });
 
       test('missing password for secured network throws', () {
@@ -169,7 +178,9 @@ void main() {
         expect(record.ssid, 'WLAN-82CQZ6');
         expect(record.networkKey, '4956445680390263');
         expect(
-            record.authenticationType, WifiAuthenticationType.wpaWpa2Personal);
+          record.authenticationType,
+          WifiAuthenticationType.wpaWpa2Personal,
+        );
         expect(record.encryptionType, WifiEncryptionType.aesTkip);
         expect(record.networkIndex, 1);
         expect(record.macAddress, 'FF:FF:FF:FF:FF:FF');
@@ -329,7 +340,9 @@ void main() {
         var decoded =
             decodeRawNdefMessage(encodeNdefMessage([record]))[0] as WifiRecord;
         expect(
-            decoded.authenticationType, WifiAuthenticationType.wpaWpa2Personal);
+          decoded.authenticationType,
+          WifiAuthenticationType.wpaWpa2Personal,
+        );
         expect(decoded.encryptionType, WifiEncryptionType.aesTkip);
       });
 

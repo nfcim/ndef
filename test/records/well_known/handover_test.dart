@@ -18,9 +18,7 @@ void main() {
     ];
 
     final messages = <List<NDEFRecord>>[
-      [
-        HandoverRequestRecord(versionString: "1.1"),
-      ],
+      [HandoverRequestRecord(versionString: "1.1")],
       [
         HandoverRequestRecord(
           versionString: "1.2",

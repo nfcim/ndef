@@ -204,9 +204,7 @@ class WifiRecord extends MimeRecord {
     // Open networks don't require a password
     if (authenticationType != WifiAuthenticationType.open &&
         (networkKey == null || networkKey!.isEmpty)) {
-      throw ArgumentError(
-        'Network key is required for secured networks',
-      );
+      throw ArgumentError('Network key is required for secured networks');
     }
 
     final List<Uint8List> credentialData = [];

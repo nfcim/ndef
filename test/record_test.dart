@@ -23,7 +23,9 @@ void main() {
       expect(record.tnf, TypeNameFormat.nfcWellKnown);
       expect(record.decodedType, 'U');
       expect(
-          ByteUtils.bytesEqual(record.type, Uint8List.fromList([85])), isTrue);
+        ByteUtils.bytesEqual(record.type, Uint8List.fromList([85])),
+        isTrue,
+      );
       expect(record.fullType, "urn:nfc:wkt:U");
       expect(record.minPayloadLength, 1);
       expect(record.maxPayloadLength, isNull);

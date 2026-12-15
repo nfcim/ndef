@@ -29,9 +29,7 @@ void main() {
     });
 
     test('encode and decode uri-only smart poster', () {
-      var hexStrings = [
-        "d1020f5370d1010b55046769746875622e636f6d",
-      ];
+      var hexStrings = ["d1020f5370d1010b55046769746875622e636f6d"];
       var messages = [
         [SmartPosterRecord(uri: "https://github.com")],
       ];

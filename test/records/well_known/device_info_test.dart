@@ -17,9 +17,7 @@ void main() {
             uniqueName: "nfcName",
             uuid: "6361ae18-d5b0-11ea-9d08-40a3ccfd0957",
             versionString: "1.0.0",
-            undefinedData: [
-              DataElement.fromString(255, "NFCIM"),
-            ],
+            undefinedData: [DataElement.fromString(255, "NFCIM")],
           ),
         ],
       ];

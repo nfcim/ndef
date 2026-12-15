@@ -28,8 +28,10 @@ String _unescapeValue(String value) {
 String? _extractTypeParam(String parameters) {
   if (parameters.isEmpty) return null;
   // Handle "TYPE=CELL" and "type=cell" formats (vCard 3.0/4.0)
-  final match =
-      RegExp(r'TYPE=([^;,]+)', caseSensitive: false).firstMatch(parameters);
+  final match = RegExp(
+    r'TYPE=([^;,]+)',
+    caseSensitive: false,
+  ).firstMatch(parameters);
   if (match != null) return match.group(1);
   // Handle vCard 2.1 format where type is bare: "TEL;CELL:number"
   // The parameter is the type itself (e.g., "CELL", "HOME", "WORK")
@@ -115,10 +117,10 @@ class VCardRecord extends MimeRecord {
     this.url,
     this.note,
     super.id,
-  })  : emails = emails ?? [],
-        phones = phones ?? [],
-        addresses = addresses ?? [],
-        super(decodedType: VCardRecord.classType);
+  }) : emails = emails ?? [],
+       phones = phones ?? [],
+       addresses = addresses ?? [],
+       super(decodedType: VCardRecord.classType);
 
   @override
   String toString() {
@@ -221,8 +223,9 @@ class VCardRecord extends MimeRecord {
       final propertyName = semicolonIndex >= 0
           ? propertyPart.substring(0, semicolonIndex).toUpperCase()
           : propertyPart.toUpperCase();
-      final parameters =
-          semicolonIndex >= 0 ? propertyPart.substring(semicolonIndex + 1) : '';
+      final parameters = semicolonIndex >= 0
+          ? propertyPart.substring(semicolonIndex + 1)
+          : '';
 
       switch (propertyName) {
         case 'VERSION':
@@ -357,7 +360,8 @@ class VCardName {
   }
 
   @override
-  String toString() => '${givenName.isNotEmpty ? givenName : ''}'
+  String toString() =>
+      '${givenName.isNotEmpty ? givenName : ''}'
       '${givenName.isNotEmpty && familyName.isNotEmpty ? ' ' : ''}'
       '${familyName.isNotEmpty ? familyName : ''}';
 }
@@ -425,9 +429,13 @@ class VCardAddress {
 
   @override
   String toString() {
-    final parts = [street, city, region, postalCode, country]
-        .where((s) => s.isNotEmpty)
-        .join(', ');
+    final parts = [
+      street,
+      city,
+      region,
+      postalCode,
+      country,
+    ].where((s) => s.isNotEmpty).join(', ');
     return type != null ? '$type: $parts' : parts;
   }
 }

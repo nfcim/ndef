@@ -104,7 +104,8 @@ void main() {
 
   test('vcard record decode real vcard payload', () {
     // A typical vCard 3.0 as would come from an NFC tag
-    final vcardString = 'BEGIN:VCARD\r\n'
+    final vcardString =
+        'BEGIN:VCARD\r\n'
         'VERSION:3.0\r\n'
         'FN:Max Mustermann\r\n'
         'N:Mustermann;Max;;;\r\n'
@@ -143,7 +144,8 @@ void main() {
   });
 
   test('vcard record decode vcard 2.1 format with bare type params', () {
-    final vcardString = 'BEGIN:VCARD\r\n'
+    final vcardString =
+        'BEGIN:VCARD\r\n'
         'VERSION:2.1\r\n'
         'FN:Old Format\r\n'
         'N:Format;Old;;;\r\n'
@@ -194,10 +196,7 @@ void main() {
   test('vcard name with semicolons in components round-trips correctly', () {
     var original = VCardRecord(
       formattedName: 'Smith; Jr., John',
-      name: VCardName(
-        familyName: 'Smith; Jr.',
-        givenName: 'John',
-      ),
+      name: VCardName(familyName: 'Smith; Jr.', givenName: 'John'),
     );
 
     var encoded = encodeNdefMessage([original]);
@@ -228,15 +227,19 @@ void main() {
   });
 
   test('vcard name toString', () {
-    expect(VCardName(givenName: 'John', familyName: 'Doe').toString(),
-        equals('John Doe'));
+    expect(
+      VCardName(givenName: 'John', familyName: 'Doe').toString(),
+      equals('John Doe'),
+    );
     expect(VCardName(familyName: 'Doe').toString(), equals('Doe'));
     expect(VCardName(givenName: 'John').toString(), equals('John'));
   });
 
   test('vcard phone toString', () {
-    expect(VCardPhone(number: '+1-555-0100', type: 'CELL').toString(),
-        equals('CELL:+1-555-0100'));
+    expect(
+      VCardPhone(number: '+1-555-0100', type: 'CELL').toString(),
+      equals('CELL:+1-555-0100'),
+    );
     expect(VCardPhone(number: '+1-555-0100').toString(), equals('+1-555-0100'));
   });
 
@@ -256,7 +259,8 @@ void main() {
   test('vcard line unfolding', () {
     // RFC 6350: lines can be folded by inserting CRLF + space/tab
     // The CRLF + single whitespace is removed, joining the content directly
-    final vcardString = 'BEGIN:VCARD\r\n'
+    final vcardString =
+        'BEGIN:VCARD\r\n'
         'VERSION:3.0\r\n'
         'FN:Very Long Name That Gets \r\n'
         ' Folded Across Lines\r\n'
@@ -265,12 +269,15 @@ void main() {
     var record = VCardRecord();
     record.payload = Uint8List.fromList(utf8.encode(vcardString));
 
-    expect(record.formattedName,
-        equals('Very Long Name That Gets Folded Across Lines'));
+    expect(
+      record.formattedName,
+      equals('Very Long Name That Gets Folded Across Lines'),
+    );
   });
 
   test('vcard phone without type parameter', () {
-    final vcardString = 'BEGIN:VCARD\r\n'
+    final vcardString =
+        'BEGIN:VCARD\r\n'
         'VERSION:3.0\r\n'
         'FN:Test\r\n'
         'TEL:+1-555-0100\r\n'

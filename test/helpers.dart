@@ -9,11 +9,17 @@ import 'package:ndef/utilities.dart';
 void testParse(List<String> hexStrings, List<List<NDEFRecord>> messages) {
   for (int i = 0; i < hexStrings.length; i++) {
     var decoded = decodeRawNdefMessage(hexStrings[i].toBytes());
-    expect(decoded.length, messages[i].length,
-        reason: 'Message $i record count mismatch');
+    expect(
+      decoded.length,
+      messages[i].length,
+      reason: 'Message $i record count mismatch',
+    );
     for (int j = 0; j < decoded.length; j++) {
-      expect(decoded[j].isEqual(messages[i][j]), isTrue,
-          reason: 'Message $i record $j mismatch');
+      expect(
+        decoded[j].isEqual(messages[i][j]),
+        isTrue,
+        reason: 'Message $i record $j mismatch',
+      );
     }
   }
 }
@@ -21,8 +27,11 @@ void testParse(List<String> hexStrings, List<List<NDEFRecord>> messages) {
 /// Encode records and verify they produce the expected hex strings.
 void testGenerate(List<String> hexStrings, List<List<NDEFRecord>> messages) {
   for (int i = 0; i < hexStrings.length; i++) {
-    expect(encodeNdefMessage(messages[i]).toHexString(), hexStrings[i],
-        reason: 'Message $i encoding mismatch');
+    expect(
+      encodeNdefMessage(messages[i]).toHexString(),
+      hexStrings[i],
+      reason: 'Message $i encoding mismatch',
+    );
   }
 }
 
@@ -30,11 +39,17 @@ void testGenerate(List<String> hexStrings, List<List<NDEFRecord>> messages) {
 void testRoundTrip(List<List<NDEFRecord>> messages) {
   for (int i = 0; i < messages.length; i++) {
     var decoded = decodeRawNdefMessage(encodeNdefMessage(messages[i]));
-    expect(decoded.length, messages[i].length,
-        reason: 'Round-trip message $i record count mismatch');
+    expect(
+      decoded.length,
+      messages[i].length,
+      reason: 'Round-trip message $i record count mismatch',
+    );
     for (int j = 0; j < decoded.length; j++) {
-      expect(decoded[j].isEqual(messages[i][j]), isTrue,
-          reason: 'Round-trip message $i record $j mismatch');
+      expect(
+        decoded[j].isEqual(messages[i][j]),
+        isTrue,
+        reason: 'Round-trip message $i record $j mismatch',
+      );
     }
   }
 }
