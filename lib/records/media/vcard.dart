@@ -9,16 +9,32 @@ String _escapeValue(String value) {
       .replaceAll(r'\', r'\\')
       .replaceAll(',', r'\,')
       .replaceAll(';', r'\;')
-      .replaceAll('\n', r'\n');
+      .replaceAll(RegExp(r'\r\n?|\n'), r'\n');
 }
 
 /// Unescapes special characters in a vCard value.
 String _unescapeValue(String value) {
-  return value
-      .replaceAll(r'\n', '\n')
-      .replaceAll(r'\,', ',')
-      .replaceAll(r'\;', ';')
-      .replaceAll(r'\\', r'\');
+  // Decode each escape once so a literal backslash followed by n stays intact.
+  return value.replaceAllMapped(RegExp(r'\\([\\,;nN])'), (match) {
+    final escaped = match[1]!;
+    return escaped == 'n' || escaped == 'N' ? '\n' : escaped;
+  });
+}
+
+/// Split N and ADR properties before unescaping the individual fields.
+List<String> _decodeComponents(String value) {
+  final parts = <String>[];
+  var start = 0;
+  for (var i = 0; i < value.length; i++) {
+    if (value[i] == r'\') {
+      i++; // Skip the escaped character, including an escaped backslash.
+    } else if (value[i] == ';') {
+      parts.add(_unescapeValue(value.substring(start, i)));
+      start = i + 1;
+    }
+  }
+  parts.add(_unescapeValue(value.substring(start)));
+  return parts;
 }
 
 /// Extracts the TYPE parameter value from a parameter string.
@@ -299,64 +315,27 @@ class VCardName {
     this.honorificSuffixes = '',
   });
 
-  /// Escapes a single N-property component (`;` and `\` must be escaped).
-  static String _escapeComponent(String value) {
-    return value.replaceAll(r'\', r'\\').replaceAll(';', r'\;');
-  }
-
-  /// Unescapes a single N-property component.
-  static String _unescapeComponent(String value) {
-    return value.replaceAll(r'\;', ';').replaceAll(r'\\', r'\');
-  }
-
   /// Encodes the name to vCard N property value format.
   String encode() {
-    return '${_escapeComponent(familyName)};${_escapeComponent(givenName)}'
-        ';${_escapeComponent(additionalNames)}'
-        ';${_escapeComponent(honorificPrefixes)}'
-        ';${_escapeComponent(honorificSuffixes)}';
+    return [
+      familyName,
+      givenName,
+      additionalNames,
+      honorificPrefixes,
+      honorificSuffixes,
+    ].map(_escapeValue).join(';');
   }
 
   /// Decodes a vCard N property value string.
-  ///
-  /// Splits on unescaped `;` delimiters to correctly handle escaped
-  /// semicolons within component values.
   static VCardName decode(String value) {
-    final parts = _splitUnescaped(value, ';');
+    final parts = _decodeComponents(value);
     return VCardName(
-      familyName: parts.isNotEmpty ? _unescapeComponent(parts[0]) : '',
-      givenName: parts.length > 1 ? _unescapeComponent(parts[1]) : '',
-      additionalNames: parts.length > 2 ? _unescapeComponent(parts[2]) : '',
-      honorificPrefixes: parts.length > 3 ? _unescapeComponent(parts[3]) : '',
-      honorificSuffixes: parts.length > 4 ? _unescapeComponent(parts[4]) : '',
+      familyName: parts.first,
+      givenName: parts.length > 1 ? parts[1] : '',
+      additionalNames: parts.length > 2 ? parts[2] : '',
+      honorificPrefixes: parts.length > 3 ? parts[3] : '',
+      honorificSuffixes: parts.length > 4 ? parts[4] : '',
     );
-  }
-
-  /// Splits a string on unescaped occurrences of [delimiter].
-  static List<String> _splitUnescaped(String value, String delimiter) {
-    final parts = <String>[];
-    final buffer = StringBuffer();
-    for (var i = 0; i < value.length; i++) {
-      if (value[i] == delimiter) {
-        // Check if preceded by an odd number of backslashes (escaped)
-        var backslashes = 0;
-        var j = i - 1;
-        while (j >= 0 && value[j] == '\\') {
-          backslashes++;
-          j--;
-        }
-        if (backslashes.isOdd) {
-          buffer.write(value[i]);
-        } else {
-          parts.add(buffer.toString());
-          buffer.clear();
-        }
-      } else {
-        buffer.write(value[i]);
-      }
-    }
-    parts.add(buffer.toString());
-    return parts;
   }
 
   @override
@@ -404,7 +383,15 @@ class VCardAddress {
 
   /// Encodes the address to vCard ADR property line.
   String encode() {
-    final value = '$poBox;$extended;$street;$city;$region;$postalCode;$country';
+    final value = [
+      poBox,
+      extended,
+      street,
+      city,
+      region,
+      postalCode,
+      country,
+    ].map(_escapeValue).join(';');
     if (type != null) {
       return 'ADR;TYPE=$type:$value';
     }
@@ -413,11 +400,11 @@ class VCardAddress {
 
   /// Decodes a vCard ADR property value string.
   static VCardAddress decode(String value, String parameters) {
-    final parts = value.split(';');
+    final parts = _decodeComponents(value);
     final type = _extractTypeParam(parameters);
     return VCardAddress(
       type: type,
-      poBox: parts.isNotEmpty ? parts[0] : '',
+      poBox: parts.first,
       extended: parts.length > 1 ? parts[1] : '',
       street: parts.length > 2 ? parts[2] : '',
       city: parts.length > 3 ? parts[3] : '',

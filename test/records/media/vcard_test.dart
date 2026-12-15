@@ -207,6 +207,46 @@ void main() {
     expect(vcard.name!.givenName, equals('John'));
   });
 
+  test('vcard keeps literal backslashes distinct from escaped newlines', () {
+    const note =
+        r'C:\notes\new'
+        '\nSecond line';
+    final record = VCardRecord(formattedName: 'Jane', note: note);
+    final decoded = decodeRawNdefMessage(encodeNdefMessage([record]));
+    expect((decoded.single as VCardRecord).note, note);
+
+    record.payload = utf8.encode(
+      'FN:Jane\r\n'
+      r'NOTE:first\Nsecond',
+    );
+    expect(record.note, 'first\nsecond');
+  });
+
+  test(
+    'vcard escapes structured names and addresses without shifting fields',
+    () {
+      final record = VCardRecord(
+        name: VCardName(familyName: 'Doe, Jr.', givenName: 'Jane\nAnn'),
+        addresses: [
+          VCardAddress(
+            street: 'Main; Apt 2\r\nFloor 3',
+            city: r'A\',
+            region: 'CA',
+          ),
+        ],
+      );
+      final encoded = utf8.decode(record.payload!);
+      expect(encoded, contains(r'N:Doe\, Jr.;Jane\nAnn;;;'));
+      expect(encoded, contains(r'ADR:;;Main\; Apt 2\nFloor 3;A\\;CA;;'));
+      final decoded = VCardRecord()..payload = record.payload;
+      expect(decoded.name!.familyName, 'Doe, Jr.');
+      expect(decoded.name!.givenName, 'Jane\nAnn');
+      expect(decoded.addresses.single.street, 'Main; Apt 2\nFloor 3');
+      expect(decoded.addresses.single.city, r'A\');
+      expect(decoded.addresses.single.region, 'CA');
+    },
+  );
+
   test('vcard name structured encoding/decoding', () {
     var name = VCardName(
       familyName: 'Doe',
