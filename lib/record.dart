@@ -100,6 +100,41 @@ enum TypeNameFormat {
 /// Construct an instance of a specific type (subclass) of [NDEFRecord] according to [tnf] and [classType]
 typedef TypeFactory = NDEFRecord Function(TypeNameFormat tnf, String classType);
 
+/// A malformed record, with a byte offset into the message or partial payload.
+class NdefFormatException extends FormatException {
+  /// The underlying decoder failure, if any.
+  final Object? cause;
+  const NdefFormatException(String message, int offset, {this.cause})
+    : super(message, null, offset);
+}
+
+/// Per-decoder type registrations. Pass [create] as the decoder's typeFactory.
+class RecordRegistry {
+  final _builders = <(TypeNameFormat, String), NDEFRecord Function()>{};
+
+  /// Factory used for unregistered types.
+  final TypeFactory fallback;
+  RecordRegistry({this.fallback = NDEFRecord.defaultTypeFactory});
+
+  /// Add or replace a constructor for this exact type.
+  void register(
+    TypeNameFormat tnf,
+    String type,
+    NDEFRecord Function() builder,
+  ) {
+    _builders[(tnf, type)] = builder;
+  }
+
+  /// Restore the fallback for this type.
+  void unregister(TypeNameFormat tnf, String type) {
+    _builders.remove((tnf, type));
+  }
+
+  /// Create a fresh record for the decoder to populate.
+  NDEFRecord create(TypeNameFormat tnf, String type) =>
+      _builders[(tnf, type)]?.call() ?? fallback(tnf, type);
+}
+
 /// The base class of all types of records.
 /// Also represents an record of unknown type.
 class NDEFRecord {
@@ -247,6 +282,8 @@ class NDEFRecord {
   /// Construct an instance of a specific type (subclass) of [NDEFRecord] according to tnf and type
   static NDEFRecord defaultTypeFactory(TypeNameFormat tnf, String classType) {
     NDEFRecord record;
+    if (tnf == TypeNameFormat.empty) return EmptyRecord();
+    if (tnf == TypeNameFormat.unknown) return UnknownRecord();
     if (tnf == TypeNameFormat.nfcWellKnown) {
       if (classType == UriRecord.classType) {
         record = UriRecord();
@@ -305,88 +342,147 @@ class NDEFRecord {
     Uint8List? id,
     TypeFactory typeFactory = NDEFRecord.defaultTypeFactory,
   }) {
-    var record = typeFactory(tnf, utf8.decode(type));
-    if (payload.length < record.minPayloadLength) {
-      throw ArgumentError(
-        "Payload length must be >= ${record.minPayloadLength}",
+    return _decode(tnf, type, payload, id, typeFactory, 0, 0);
+  }
+
+  static NDEFRecord _decode(
+    TypeNameFormat tnf,
+    Uint8List type,
+    Uint8List payload,
+    Uint8List? id,
+    TypeFactory factory,
+    int typeOffset,
+    int payloadOffset,
+  ) {
+    if (tnf == TypeNameFormat.unchanged) {
+      throw NdefFormatException('Unexpected continuation chunk', typeOffset);
+    }
+    final untyped =
+        tnf == TypeNameFormat.empty || tnf == TypeNameFormat.unknown;
+    if (type.isEmpty != untyped) {
+      throw NdefFormatException('Invalid type length for $tnf', typeOffset);
+    }
+    if (tnf == TypeNameFormat.empty && (id != null || payload.isNotEmpty)) {
+      throw NdefFormatException('Empty record has data', payloadOffset);
+    }
+    final String name;
+    try {
+      name = utf8.decode(type);
+    } on FormatException catch (e) {
+      throw NdefFormatException(
+        'Invalid record type',
+        typeOffset + (e.offset ?? 0),
+        cause: e,
       );
     }
-    if (record.maxPayloadLength != null &&
-        payload.length > record.maxPayloadLength!) {
-      throw ArgumentError(
-        "Payload length must be <= ${record.maxPayloadLength}",
+    final record = factory(tnf, name);
+    final max = record.maxPayloadLength;
+    if (payload.length < record.minPayloadLength ||
+        (max != null && payload.length > max)) {
+      throw NdefFormatException(
+        'Invalid payload length ${payload.length} for $name',
+        payloadOffset,
       );
     }
     record.id = id;
     record.type = type;
-    // use setter for implicit decoding
-    record.payload = payload;
+    try {
+      record.payload = payload;
+    } on FormatException catch (e) {
+      throw NdefFormatException(e.message, payloadOffset, cause: e);
+    } on ArgumentError catch (e) {
+      throw NdefFormatException(
+        'Invalid payload for $name',
+        payloadOffset,
+        cause: e,
+      );
+    }
     return record;
   }
 
-  /// Decode a NDEF [NDEFRecord] from part of [ByteStream].
+  /// Read one logical record, reassembling chunks before decoding the payload.
   static NDEFRecord decodeStream(ByteStream stream, TypeFactory typeFactory) {
-    var flags = NDEFRecordFlags(data: stream.readByte());
-    if (flags.TNF == 7) {
-      throw FormatException("Reserved TNF value 7");
+    final start = stream.readLength;
+    final first = NDEFRecordFlags(data: stream.readByte());
+    if (first.TNF >= TypeNameFormat.unchanged.index) {
+      throw NdefFormatException(
+        'Reserved TNF or unexpected continuation',
+        start,
+      );
     }
-
-    int typeLength = stream.readByte();
-    int payloadLength;
-    int idLength = 0;
-    if (flags.SR) {
-      payloadLength = stream.readByte();
-    } else {
-      payloadLength = stream.readInt(4);
-    }
-    if (flags.IL) {
-      idLength = stream.readByte();
-    }
-
-    if ([0, 5, 6].contains(flags.TNF) && typeLength != 0) {
-      throw FormatException("TYPE_LENGTH must be 0 when TNF is 0,5,6");
-    }
-    if (flags.TNF == 0) {
-      if (idLength != 0) {
-        throw FormatException("ID_LENGTH must be 0 when TNF is 0");
-      }
-      if (payloadLength != 0) {
-        throw FormatException("PAYLOAD_LENGTH must be 0 when TNF is 0");
-      }
-    }
-    if ([1, 2, 3, 4].contains(flags.TNF) && typeLength <= 0) {
-      throw FormatException("TYPE_LENGTH must be > 0 when TNF is 1,2,3,4");
-    }
-
-    var type = stream.readBytes(typeLength);
-
+    final tnf = TypeNameFormat.values[first.TNF];
+    var flags = first;
+    final bytes = BytesBuilder(copy: false);
+    late Uint8List type;
     Uint8List? id;
-    if (idLength != 0) {
-      id = stream.readBytes(idLength);
+    late int typeOffset, payloadOffset;
+    while (true) {
+      final offset = stream.readLength - 1;
+      if (flags.CF && flags.ME) {
+        throw NdefFormatException('Non-final chunk has ME set', offset);
+      }
+      final firstChunk = identical(flags, first);
+      if (!firstChunk &&
+          (flags.MB ||
+              flags.IL ||
+              flags.TNF != TypeNameFormat.unchanged.index)) {
+        throw NdefFormatException('Invalid continuation flags', offset);
+      }
+      final typeLength = stream.readByte();
+      final length = flags.SR ? stream.readByte() : stream.readInt(4);
+      if (firstChunk) {
+        if (tnf == TypeNameFormat.empty &&
+            (flags.IL || flags.CF || length != 0)) {
+          throw NdefFormatException('Invalid empty record', offset);
+        }
+        final idLength = flags.IL ? stream.readByte() : 0;
+        typeOffset = stream.readLength;
+        type = stream.readBytes(typeLength);
+        if (flags.IL) id = stream.readBytes(idLength);
+        payloadOffset = stream.readLength;
+      } else if (typeLength != 0) {
+        throw NdefFormatException('Continuation has a type', offset + 1);
+      }
+      bytes.add(stream.readBytes(length));
+      if (!flags.CF) break;
+      flags = NDEFRecordFlags(data: stream.readByte());
     }
-
-    var payload = stream.readBytes(payloadLength);
-    var typeNameFormat = TypeNameFormat.values[flags.TNF];
-
-    var decoded = doDecode(
-      typeNameFormat,
+    final payload = bytes.takeBytes();
+    final record = _decode(
+      tnf,
       type,
       payload,
-      id: id,
-      typeFactory: typeFactory,
+      id,
+      typeFactory,
+      typeOffset,
+      payloadOffset,
     );
-    decoded.flags = flags;
-    return decoded;
+    if (first.CF) {
+      first.CF = false;
+      first.ME = flags.ME;
+      first.SR = payload.length < 256;
+    }
+    record.flags = first;
+    return record;
   }
 
   /// Encode this [NDEFRecord] to raw byte data.
-  Uint8List encode() {
-    final encodedType = type;
+  Uint8List encode() => encodeChunked(null);
+
+  /// Encode using at most [chunkSize] payload bytes per physical record.
+  /// A null size produces one physical record.
+  Uint8List encodeChunked(int? chunkSize) {
+    if (chunkSize != null && chunkSize <= 0) {
+      throw ArgumentError.value(chunkSize, 'chunkSize', 'Must be positive');
+    }
+    final empty = tnf == TypeNameFormat.empty;
+    final untyped = empty || tnf == TypeNameFormat.unknown;
+    final encodedType = type ?? (untyped ? Uint8List(0) : null);
     if (encodedType == null) {
       throw ArgumentError.notNull("type");
     }
     // Subclasses can construct the entire payload on each getter call.
-    final encodedPayload = payload;
+    final encodedPayload = payload ?? (empty ? Uint8List(0) : null);
     if (encodedPayload == null) {
       throw ArgumentError.notNull("payload");
     }
@@ -396,20 +492,40 @@ class NDEFRecord {
       RangeError.checkValueInInterval(encodedId.length, 0, 255, "id.length");
     }
 
+    if (encodedType.isEmpty != untyped ||
+        tnf == TypeNameFormat.unchanged ||
+        (empty && (encodedId != null || encodedPayload.isNotEmpty))) {
+      throw ArgumentError('Invalid type, ID or payload for $tnf');
+    }
     flags.IL = encodedId != null;
     flags.SR = encodedPayload.length < 256;
-    return Uint8List.fromList([
-      flags.encode(),
-      encodedType.length,
-      if (flags.SR)
-        encodedPayload.length
-      else
-        ...ByteUtils.intToBytes(encodedPayload.length, 4),
-      ?encodedId?.length,
-      ...encodedType,
-      ...?encodedId,
-      ...encodedPayload,
-    ]);
+    final result = BytesBuilder(copy: false);
+    var pos = 0;
+    do {
+      final end = chunkSize == null
+          ? encodedPayload.length
+          : (pos + chunkSize).clamp(pos, encodedPayload.length);
+      final first = pos == 0;
+      final length = end - pos;
+      final header = NDEFRecordFlags()
+        ..TNF = first ? flags.TNF : TypeNameFormat.unchanged.index
+        ..MB = first && flags.MB
+        ..ME = end == encodedPayload.length && flags.ME
+        ..CF = end < encodedPayload.length
+        ..SR = length < 256
+        ..IL = first && flags.IL;
+      result.add([
+        header.encode(),
+        first ? encodedType.length : 0,
+        if (header.SR) length else ...ByteUtils.intToBytes(length, 4),
+        if (header.IL) encodedId!.length,
+        if (first) ...encodedType,
+        if (first) ...?encodedId,
+      ]);
+      result.add(Uint8List.sublistView(encodedPayload, pos, end));
+      pos = end;
+    } while (pos < encodedPayload.length);
+    return result.takeBytes();
   }
 
   /// Checks if this record is equal to [other] by comparing TNF, type, ID, and payload.
@@ -419,4 +535,19 @@ class NDEFRecord {
         ByteUtils.bytesEqual(id, other.id) &&
         ByteUtils.bytesEqual(payload, other.payload);
   }
+}
+
+/// A TNF_EMPTY record with no type, ID or payload.
+class EmptyRecord extends NDEFRecord {
+  EmptyRecord() : super(type: Uint8List(0), payload: Uint8List(0));
+}
+
+/// A TNF_UNKNOWN record carrying uninterpreted bytes and an optional ID.
+class UnknownRecord extends NDEFRecord {
+  UnknownRecord({Uint8List? payload, super.id})
+    : super(
+        tnf: TypeNameFormat.unknown,
+        type: Uint8List(0),
+        payload: payload ?? Uint8List(0),
+      );
 }

@@ -35,32 +35,30 @@ List<NDEFRecord> decodeRawNdefMessage(
   Uint8List data, {
   TypeFactory typeFactory = NDEFRecord.defaultTypeFactory,
 }) {
-  if (data.isEmpty) {
-    throw FormatException("An NDEF message must contain at least one record");
-  }
-  var records = <NDEFRecord>[];
-  var stream = ByteStream(data);
+  final records = <NDEFRecord>[];
+  final stream = ByteStream(data);
   while (!stream.isEnd()) {
-    var record = NDEFRecord.decodeStream(stream, typeFactory);
-    if (records.isEmpty) {
-      if (!record.flags.MB) {
-        throw FormatException("MB flag is not set in first record");
-      }
-    } else {
-      if (record.flags.MB) {
-        throw FormatException("MB flag is set in middle record");
-      }
+    final start = stream.readLength;
+    final NDEFRecord record;
+    try {
+      record = NDEFRecord.decodeStream(stream, typeFactory);
+    } on RangeError catch (e) {
+      throw NdefFormatException(
+        'Truncated record',
+        stream.readLength,
+        cause: e,
+      );
+    }
+    if (record.flags.MB != records.isEmpty) {
+      throw NdefFormatException('Invalid message begin flag', start);
     }
     if (record.flags.ME && !stream.isEnd()) {
-      throw FormatException("Unexpected data after the last record");
+      throw NdefFormatException('Data after message end', stream.readLength);
     }
     records.add(record);
   }
-  if (!records.last.flags.ME) {
-    throw FormatException("ME flag is not set in last record");
-  }
-  if (records.last.flags.CF) {
-    throw FormatException("CF flag is set in last record");
+  if (records.isEmpty || !records.last.flags.ME) {
+    throw NdefFormatException('Missing message end', stream.readLength);
   }
   return records;
 }
@@ -72,16 +70,24 @@ NDEFRecord decodePartialNdefMessage(
   Uint8List type,
   Uint8List payload, {
   Uint8List? id,
+  TypeFactory typeFactory = NDEFRecord.defaultTypeFactory,
 }) {
-  var decoded = NDEFRecord.doDecode(tnf, type, payload, id: id);
-  return decoded;
+  return NDEFRecord.doDecode(
+    tnf,
+    type,
+    payload,
+    id: id,
+    typeFactory: typeFactory,
+  );
 }
 
 /// Encode an NDEF message (containing several [NDEFRecord]s) to byte array.
+/// Set [chunkSize] to limit the payload bytes per physical chunk.
 /// Set [canonicalize] to set the MB and ME fields automatically in the first / last record.
 Uint8List encodeNdefMessage(
   List<NDEFRecord> records, {
   bool canonicalize = true,
+  int? chunkSize,
 }) {
   var encoded = <int>[];
   for (var i = 0; i < records.length; i++) {
@@ -90,7 +96,9 @@ Uint8List encodeNdefMessage(
       record.flags.MB = i == 0;
       record.flags.ME = i == records.length - 1;
     }
-    encoded.addAll(record.encode());
+    encoded.addAll(
+      chunkSize == null ? record.encode() : record.encodeChunked(chunkSize),
+    );
   }
 
   return Uint8List.fromList(encoded);

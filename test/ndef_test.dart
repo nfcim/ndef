@@ -34,7 +34,7 @@ void main() {
         (decode('d1030161637401').single as ActionRecord).action,
         Action.save,
       );
-      expect(() => decode('d103026163740100'), throwsArgumentError);
+      expect(() => decode('d103026163740100'), throwsFormatException);
     });
   });
 
