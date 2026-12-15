@@ -74,3 +74,23 @@ Note: this tag is not pushed to GitHub, but published to pub.dev.
 * Add WiFi Simple Configuration NDEF Record and related tests (#27, thanks to @ljanecek)
 * Fix some linter issues
 
+## 0.5.0
+
+### Breaking changes
+
+* Require Dart 3.11 or later and `uuid ^4.7.0`.
+* Pass a non-null `type` to `LEAddress`. `UriRecord.fromString`, `UriRecord.fromUri`, the `NDEFRecord.idString` setter, and several Bluetooth and byte conversion APIs now require non-null arguments (#34).
+* Custom decoders passed to `decodeRawNdefMessage` must match the `TypeFactory` signature.
+* Validation now runs in release builds. Invalid input can throw `FormatException`, `ArgumentError`, or `RangeError` where earlier versions used assertions or threw strings (#32).
+
+### Features and fixes
+
+* Add `VCardRecord` to read and write `text/vcard` contacts (#33, thanks to @klaasdannen).
+* Decode UTF-16 text with either byte order mark, default to big-endian when the mark is absent, and reject malformed surrogate pairs (#35, thanks to @roberthartman).
+* Fix `ByteUtils.bigIntToBytes` and its overflow check (#28, thanks to @klaasdannen).
+* Fix recursive absolute URI lookups, Bluetooth payload encoding, and validation of smart poster actions.
+* Preserve message flags when canonicalization is disabled and handle repeated records correctly.
+* Reject empty messages, reserved TNFs, data after the end flag, and oversized fixed-length payloads.
+* Fix Bluetooth service UUIDs and support device information records without a UUID.
+* Compute each record payload once during encoding and handle missing types in record comparisons.
+
