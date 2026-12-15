@@ -23,6 +23,8 @@ export 'records/media/bluetooth.dart';
 export 'records/media/mime.dart';
 export 'records/media/vcard.dart';
 export 'records/media/wifi.dart';
+export 'records/well_known/opaque.dart';
+export 'records/well_known/wlc.dart';
 export 'records/well_known/tnep.dart';
 export 'records/well_known/device_info.dart';
 export 'records/well_known/handover.dart';

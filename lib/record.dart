@@ -281,65 +281,47 @@ class NDEFRecord {
 
   /// Construct an instance of a specific type (subclass) of [NDEFRecord] according to tnf and type
   static NDEFRecord defaultTypeFactory(TypeNameFormat tnf, String classType) {
-    NDEFRecord record;
-    if (tnf == TypeNameFormat.empty) return EmptyRecord();
-    if (tnf == TypeNameFormat.unknown) return UnknownRecord();
-    if (tnf == TypeNameFormat.nfcWellKnown) {
-      if (classType == ServiceParameterRecord.classType) {
-        return ServiceParameterRecord();
-      }
-      if (classType == ServiceSelectRecord.classType) {
-        return ServiceSelectRecord();
-      }
-      if (classType == TnepStatusRecord.classType) return TnepStatusRecord();
-      if (classType == UriRecord.classType) {
-        record = UriRecord();
-      } else if (classType == TextRecord.classType) {
-        record = TextRecord();
-      } else if (classType == SmartPosterRecord.classType) {
-        record = SmartPosterRecord();
-      } else if (classType == SignatureRecord.classType) {
-        record = SignatureRecord();
-      } else if (classType == HandoverRequestRecord.classType) {
-        record = HandoverRequestRecord();
-      } else if (classType == HandoverSelectRecord.classType) {
-        record = HandoverSelectRecord();
-      } else if (classType == HandoverMediationRecord.classType) {
-        record = HandoverMediationRecord();
-      } else if (classType == HandoverInitiateRecord.classType) {
-        record = HandoverInitiateRecord();
-      } else if (classType == HandoverCarrierRecord.classType) {
-        record = HandoverCarrierRecord();
-      } else if (classType == DeviceInformationRecord.classType) {
-        record = DeviceInformationRecord();
-      } else {
-        record = WellKnownRecord();
-      }
-    } else if (tnf == TypeNameFormat.media) {
-      if (classType == CalendarRecord.classType) return CalendarRecord();
-      if (classType == BluetoothEasyPairingRecord.classType) {
-        record = BluetoothEasyPairingRecord();
-      } else if (classType == BluetoothLowEnergyRecord.classType) {
-        record = BluetoothLowEnergyRecord();
-      } else if (classType == WifiRecord.classType) {
-        record = WifiRecord();
-      } else if (classType == VCardRecord.classType) {
-        record = VCardRecord();
-      } else {
-        record = MimeRecord();
-      }
-    } else if (tnf == TypeNameFormat.absoluteURI) {
-      record = AbsoluteUriRecord();
-    } else if (tnf == TypeNameFormat.nfcExternal) {
-      if (classType == AARRecord.classType) {
-        record = AARRecord();
-      } else {
-        record = ExternalRecord();
-      }
-    } else {
-      record = NDEFRecord(tnf: tnf);
-    }
-    return record;
+    return switch (tnf) {
+      TypeNameFormat.empty => EmptyRecord(),
+      TypeNameFormat.unknown => UnknownRecord(),
+      TypeNameFormat.absoluteURI => AbsoluteUriRecord(),
+      TypeNameFormat.unchanged => NDEFRecord(tnf: tnf),
+      TypeNameFormat.nfcWellKnown => switch (classType) {
+        DeviceInformationRecord.classType => DeviceInformationRecord(),
+        HandoverCarrierRecord.classType => HandoverCarrierRecord(),
+        HandoverInitiateRecord.classType => HandoverInitiateRecord(),
+        HandoverMediationRecord.classType => HandoverMediationRecord(),
+        HandoverRequestRecord.classType => HandoverRequestRecord(),
+        HandoverSelectRecord.classType => HandoverSelectRecord(),
+        MultipleUriRecord.classType => MultipleUriRecord(),
+        ServiceParameterRecord.classType => ServiceParameterRecord(),
+        ServiceSelectRecord.classType => ServiceSelectRecord(),
+        SignatureRecord.classType => SignatureRecord(),
+        SmartPosterRecord.classType => SmartPosterRecord(),
+        TextRecord.classType => TextRecord(),
+        TnepStatusRecord.classType => TnepStatusRecord(),
+        UriRecord.classType => UriRecord(),
+        VerbRecord.classType => VerbRecord(),
+        WlcCapabilityRecord.classType => WlcCapabilityRecord(),
+        WlcControlRecord.classType => WlcControlRecord(),
+        WlcFodRecord.classType => WlcFodRecord(),
+        WlcPollInformationRecord.classType => WlcPollInformationRecord(),
+        WlcStatusRecord.classType => WlcStatusRecord(),
+        _ => WellKnownRecord(),
+      },
+      TypeNameFormat.media => switch (classType) {
+        BluetoothEasyPairingRecord.classType => BluetoothEasyPairingRecord(),
+        BluetoothLowEnergyRecord.classType => BluetoothLowEnergyRecord(),
+        CalendarRecord.classType => CalendarRecord(),
+        VCardRecord.classType => VCardRecord(),
+        WifiRecord.classType => WifiRecord(),
+        _ => MimeRecord(),
+      },
+      TypeNameFormat.nfcExternal => switch (classType) {
+        AARRecord.classType => AARRecord(),
+        _ => ExternalRecord(),
+      },
+    };
   }
 
   /// Decode a [NDEFRecord] record from raw data.
