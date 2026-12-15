@@ -381,85 +381,41 @@ class NDEFRecord {
 
   /// Encode this [NDEFRecord] to raw byte data.
   Uint8List encode() {
-    if (type == null) {
-      throw ArgumentError.notNull(
-        "Type is null, please set type before encode",
-      );
+    final encodedType = type;
+    if (encodedType == null) {
+      throw ArgumentError.notNull("type");
+    }
+    // Subclasses can construct the entire payload on each getter call.
+    final encodedPayload = payload;
+    if (encodedPayload == null) {
+      throw ArgumentError.notNull("payload");
+    }
+    final encodedId = id;
+    RangeError.checkValueInInterval(encodedType.length, 0, 255, "type.length");
+    if (encodedId != null) {
+      RangeError.checkValueInInterval(encodedId.length, 0, 255, "id.length");
     }
 
-    if (payload == null) {
-      throw ArgumentError.notNull(
-        "Payload is null, please set parameters or set payload directly before encode",
-      );
-    }
-
-    var encoded = <int>[];
-
-    // check and canonicalize
-    if (id == null) {
-      flags.IL = false;
-    } else {
-      flags.IL = true;
-    }
-
-    if (payload!.length < 256) {
-      flags.SR = true;
-    } else {
-      flags.SR = false;
-    }
-
-    // flags
-    var encodedFlags = flags.encode();
-    encoded.add(encodedFlags);
-
-    // type length
-    if (type!.length >= 256) {
-      throw RangeError.range(type!.length, 0, 256);
-    }
-
-    encoded += [type!.length];
-
-    // use getter for implicit encoding
-    var encodedPayload = payload;
-
-    // payload length (Big Endian)
-    if (encodedPayload!.length < 256) {
-      encoded += [encodedPayload.length];
-    } else {
-      encoded += [
-        (encodedPayload.length >> 24) & 0xff, // MSB first
-        (encodedPayload.length >> 16) & 0xff,
-        (encodedPayload.length >> 8) & 0xff,
-        encodedPayload.length & 0xff,
-      ];
-    }
-
-    // ID length
-    if (id != null) {
-      if (id!.length >= 256) {
-        throw RangeError.range(id!.length, 0, 256);
-      }
-      encoded += [id!.length];
-    }
-
-    // type
-    encoded += type!;
-
-    // ID
-    if (id != null) {
-      encoded += id!;
-    }
-
-    // payload
-    encoded += encodedPayload;
-
-    return Uint8List.fromList(encoded);
+    flags.IL = encodedId != null;
+    flags.SR = encodedPayload.length < 256;
+    return Uint8List.fromList([
+      flags.encode(),
+      encodedType.length,
+      if (flags.SR)
+        encodedPayload.length
+      else
+        ...ByteUtils.intToBytes(encodedPayload.length, 4),
+      ?encodedId?.length,
+      ...encodedType,
+      ...?encodedId,
+      ...encodedPayload,
+    ]);
   }
 
   /// Checks if this record is equal to [other] by comparing TNF, type, ID, and payload.
   bool isEqual(NDEFRecord other) {
     return tnf == other.tnf &&
-        ByteUtils.bytesEqual(type!, other.type) &&
+        ByteUtils.bytesEqual(type, other.type) &&
         ByteUtils.bytesEqual(id, other.id) &&
         ByteUtils.bytesEqual(payload, other.payload);
   }

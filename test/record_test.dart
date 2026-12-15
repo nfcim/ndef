@@ -5,7 +5,33 @@ import 'package:test/test.dart';
 import 'package:ndef/ndef.dart';
 import 'package:ndef/utilities.dart';
 
+class _CountingRecord extends MimeRecord {
+  _CountingRecord() : super(decodedType: 'text/plain');
+
+  int reads = 0;
+
+  @override
+  Uint8List get payload {
+    reads++;
+    return Uint8List(256);
+  }
+}
+
 void main() {
+  test('encoding computes a dynamic payload only once per record', () {
+    final record = _CountingRecord()..id = Uint8List.fromList([1, 2]);
+    final encoded = encodeNdefMessage([record]);
+    expect(record.reads, 1);
+    final decoded = decodeRawNdefMessage(encoded).single;
+    expect(decoded.flags.SR, isFalse);
+    expect(decoded.payload, hasLength(256));
+    expect(decoded.id, [1, 2]);
+  });
+
+  test('empty records can be compared without a type', () {
+    expect(NDEFRecord().isEqual(NDEFRecord()), isTrue);
+  });
+
   group('NDEFRecord blank construction', () {
     test('empty record defaults', () {
       var record = NDEFRecord();
