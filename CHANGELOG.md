@@ -94,3 +94,19 @@ Note: this tag is not pushed to GitHub, but published to pub.dev.
 * Fix Bluetooth service UUIDs and support device information records without a UUID.
 * Compute each record payload once during encoding and handle missing types in record comparisons.
 
+
+## 0.6.0
+
+### Breaking changes
+
+* Handle malformed messages with `NdefFormatException`, a `FormatException` with a byte offset and optional cause. Code catching `ArgumentError` or `RangeError` from the message decoders should catch `NdefFormatException` instead.
+* Return one logical record per chunk sequence. Reject invalid chunk sequences and malformed empty or untyped records.
+* Validate Wi-Fi credential lengths and Bluetooth LE attribute sizes. Use one byte for the LE role and two bytes for appearance.
+
+### Features and fixes
+
+* Add optional `chunkSize` encoding, `EmptyRecord`, `UnknownRecord` and a per-decoder `RecordRegistry` for complete and partial messages.
+* Add iCalendar event creation, TNEP service and status records, and wireless charging capability, control, poll information and status records.
+* Recognize Multiple URI, Verb and WLCFOD records and preserve their raw payloads.
+* Preserve unchanged vCards, unknown properties and field parameters. Clear stale Wi-Fi credentials and Bluetooth LE attributes when decoding a new payload.
+* Default text encoding to English when no language is supplied.

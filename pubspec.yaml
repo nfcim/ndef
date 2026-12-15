@@ -1,6 +1,6 @@
 name: ndef
 description: Encode and decode NFC Data Exchange Format (NDEF) messages in Dart, including text, URI, vCard, Bluetooth, and Wi-Fi records.
-version: 0.5.0
+version: 0.6.0
 homepage: https://github.com/nfcim/ndef
 
 environment:
