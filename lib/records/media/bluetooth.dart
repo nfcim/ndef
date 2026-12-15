@@ -535,14 +535,14 @@ class ServiceClass {
   }
 
   set uuidData(Uint8List uuidData) {
-    if (bytes.length == 2 || bytes.length == 4 || bytes.length == 16) {
-      _uuidData = bytes;
-    } else {
+    if (uuidData.length != 2 && uuidData.length != 4 && uuidData.length != 16) {
       throw ArgumentError.value(
-        bytes.length,
-        "Bytes length of uuidData must be 2, 4, or 16",
+        uuidData.length,
+        "uuidData.length",
+        "Must be 2, 4, or 16 bytes",
       );
     }
+    _uuidData = uuidData;
   }
 
   Uint8List get bytes {
