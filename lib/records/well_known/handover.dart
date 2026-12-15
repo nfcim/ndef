@@ -412,7 +412,7 @@ class HandoverRecord extends WellKnownRecord {
     return record;
   }
 
-  NDEFRecord Function(TypeNameFormat tnf, String classType) get _typeFactory {
+  TypeFactory get _typeFactory {
     return HandoverRecord.typeFactory;
   }
 
@@ -523,7 +523,7 @@ class HandoverRequestRecord extends HandoverRecord {
   }
 
   @override
-  get _typeFactory {
+  TypeFactory get _typeFactory {
     return HandoverRequestRecord.typeFactory;
   }
 
@@ -645,7 +645,7 @@ class HandoverSelectRecord extends HandoverRecord {
   }
 
   @override
-  get _typeFactory {
+  TypeFactory get _typeFactory {
     return HandoverSelectRecord.typeFactory;
   }
 
