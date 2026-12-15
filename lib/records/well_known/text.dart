@@ -13,6 +13,18 @@ enum TextEncoding {
   UTF16,
 }
 
+/// The byte order mark (FF FE) that marks UTF-16 text as little-endian.
+const _littleEndianBom = [0xFF, 0xFE];
+
+/// The byte order mark (FE FF) that marks UTF-16 text as big-endian.
+const _bigEndianBom = [0xFE, 0xFF];
+
+/// The UTF-16 high surrogate code units (D800 to DBFF), which begin a pair.
+const _highSurrogates = IntRange(0xD800, 0xDBFF);
+
+/// The UTF-16 low surrogate code units (DC00 to DFFF), which end a pair.
+const _lowSurrogates = IntRange(0xDC00, 0xDFFF);
+
 /// A NDEF record containing text with language code.
 ///
 /// This record stores text content along with its encoding (UTF-8 or UTF-16)
@@ -125,28 +137,45 @@ class TextRecord extends WellKnownRecord {
     } else if (encoding == TextEncoding.UTF16) {
       // decode UTF-16 manually
       var bytes = textPayload;
-      Endianness end;
-      if (bytes[0] == 0xFF) {
+      if (bytes.length.isOdd) {
+        throw FormatException('Invalid UTF-16 byte length.');
+      }
+      // NFC Forum Text RTD 1.0, section 3.4: without a BOM, the text is
+      // big-endian.
+      var end = Endianness.Big;
+      var offset = 0;
+      if (bytes.startsWith(_littleEndianBom)) {
         end = Endianness.Little;
-      } else if (bytes[1] == 0xFE) {
-        end = Endianness.Big;
-      } else {
-        throw ArgumentError("Unknown BOM in UTF-16 encoded string.");
+        offset = _littleEndianBom.length;
+      } else if (bytes.startsWith(_bigEndianBom)) {
+        offset = _bigEndianBom.length;
       }
       StringBuffer buffer = StringBuffer();
-      for (int i = 2; i < bytes.length;) {
+      for (int i = offset; i < bytes.length;) {
         int firstWord = end == Endianness.Little
             ? (bytes[i + 1] << 8) + bytes[i]
             : (bytes[i] << 8) + bytes[i + 1];
-        if (0xD800 <= firstWord && firstWord <= 0xDBFF) {
+        if (_highSurrogates.contains(firstWord)) {
+          if (i + 4 > bytes.length) {
+            throw FormatException('Truncated UTF-16 surrogate pair.');
+          }
           int secondWord = end == Endianness.Little
               ? (bytes[i + 3] << 8) + bytes[i + 2]
               : (bytes[i + 2] << 8) + bytes[i + 3];
-          int charCode =
-              ((firstWord - 0xD800) << 10) + (secondWord - 0xDC00) + 0x10000;
+          if (!_lowSurrogates.contains(secondWord)) {
+            throw FormatException(
+              'High surrogate not followed by a low surrogate.',
+            );
+          }
+          int charCode = ((firstWord - _highSurrogates.start) << 10) +
+              (secondWord - _lowSurrogates.start) +
+              0x10000;
           buffer.writeCharCode(charCode);
           i += 4;
         } else {
+          if (_lowSurrogates.contains(firstWord)) {
+            throw FormatException('Unpaired UTF-16 low surrogate.');
+          }
           buffer.writeCharCode(firstWord);
           i += 2;
         }
