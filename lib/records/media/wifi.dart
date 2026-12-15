@@ -207,6 +207,7 @@ class WifiRecord extends MimeRecord {
       throw ArgumentError('Network key is required for secured networks');
     }
 
+    RangeError.checkValueInInterval(networkIndex, 0, 255, 'networkIndex');
     final List<Uint8List> credentialData = [];
 
     // Network Index
@@ -252,20 +253,7 @@ class WifiRecord extends MimeRecord {
       allCredentialData.addAll(data);
     }
 
-    // Create credential container with length
-    final credentialLength = Uint8List(2);
-    credentialLength[0] = (allCredentialData.length >> 8) & 0xFF;
-    credentialLength[1] = allCredentialData.length & 0xFF;
-
-    final credentialType = Uint8List(2);
-    credentialType[0] = (_attrCredential >> 8) & 0xFF;
-    credentialType[1] = _attrCredential & 0xFF;
-
-    return Uint8List.fromList([
-      ...credentialType,
-      ...credentialLength,
-      ...allCredentialData,
-    ]);
+    return _encodeTLV(_attrCredential, Uint8List.fromList(allCredentialData));
   }
 
   @override
@@ -275,50 +263,55 @@ class WifiRecord extends MimeRecord {
     }
 
     final stream = ByteStream(payload);
-
-    // Read credential container
-    final credentialType = stream.readInt(2);
-    if (credentialType != _attrCredential) {
-      throw ArgumentError(
-        'Invalid WiFi record format: expected credential container',
-      );
+    if (stream.unreadLength < 4 || stream.readInt(2) != _attrCredential) {
+      throw const FormatException('Expected a Wi-Fi credential');
     }
-
-    final credentialLength = stream.readInt(2);
-    final endPosition = stream.readLength + credentialLength;
-
-    // Parse attributes
-    while (stream.readLength < endPosition && !stream.isEnd()) {
-      final attrType = stream.readInt(2);
-      final attrLength = stream.readInt(2);
-      final attrValue = stream.readBytes(attrLength);
-
-      switch (attrType) {
+    final size = stream.readInt(2);
+    if (size > stream.unreadLength) {
+      throw const FormatException('Truncated credential');
+    }
+    final credential = ByteStream(stream.readBytes(size));
+    final next = WifiRecord();
+    while (!credential.isEnd()) {
+      if (credential.unreadLength < 4) {
+        throw const FormatException('Truncated Wi-Fi attribute header');
+      }
+      final type = credential.readInt(2);
+      final length = credential.readInt(2);
+      final expected = switch (type) {
+        _attrAuthType || _attrEncryptionType => 2,
+        _attrMacAddress => 6,
+        _attrNetworkIndex => 1,
+        _ => length,
+      };
+      if (length != expected || length > credential.unreadLength) {
+        throw FormatException('Invalid length for Wi-Fi attribute $type');
+      }
+      final value = credential.readBytes(length);
+      switch (type) {
         case _attrSsid:
-          ssid = utf8.decode(attrValue);
-          break;
+          next.ssid = utf8.decode(value);
         case _attrNetworkKey:
-          networkKey = utf8.decode(attrValue);
-          break;
+          next.networkKey = utf8.decode(value);
         case _attrAuthType:
-          final authValue = (attrValue[0] << 8) | attrValue[1];
-          authenticationType = WifiAuthenticationType.fromWscValue(authValue);
-          break;
+          next.authenticationType = WifiAuthenticationType.fromWscValue(
+            value.toInt(),
+          );
         case _attrEncryptionType:
-          final encValue = (attrValue[0] << 8) | attrValue[1];
-          encryptionType = WifiEncryptionType.fromWscValue(encValue);
-          break;
+          next.encryptionType = WifiEncryptionType.fromWscValue(value.toInt());
         case _attrMacAddress:
-          if (attrValue.length == 6) {
-            macAddress = _macAddressToString(attrValue);
-          }
-          break;
+          next.macAddress = _macAddressToString(value);
         case _attrNetworkIndex:
-          if (attrValue.isNotEmpty) {
-            networkIndex = attrValue[0];
-          }
-          break;
+          next.networkIndex = value.first;
       }
     }
+    if (next.ssid == null) throw const FormatException('Missing Wi-Fi SSID');
+    // Only replace the previous credentials after successful validation.
+    ssid = next.ssid;
+    networkKey = next.networkKey;
+    macAddress = next.macAddress;
+    networkIndex = next.networkIndex;
+    authenticationType = next.authenticationType;
+    encryptionType = next.encryptionType;
   }
 }

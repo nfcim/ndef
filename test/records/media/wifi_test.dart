@@ -102,6 +102,44 @@ void main() {
       });
     });
 
+    test(
+      'replaces credentials and clears fields absent from the new network',
+      () {
+        final record = WifiRecord(
+          ssid: 'private',
+          networkKey: 'secret',
+          macAddress: 'AB:CD:EF:00:11:22',
+          networkIndex: 2,
+        );
+        record.payload = WifiRecord(
+          ssid: 'public',
+          authenticationType: WifiAuthenticationType.open,
+        ).payload;
+        expect(record.networkKey, isNull);
+        expect(record.macAddress, isNull);
+        expect(record.networkIndex, 1);
+      },
+    );
+
+    test(
+      'rejects inconsistent outer and inner lengths without partial updates',
+      () {
+        final record = WifiRecord(ssid: 'old');
+        for (final bytes in [
+          [0x10, 14, 0, 37, ...List.filled(28, 0)],
+          [0x10, 14, 0, 69, ...List.filled(55, 0)],
+          [0x10, 14, 0, 4, 0x10, 0x45, 0, 1, 65],
+          [0x10, 14, 0, 10, 0x10, 0x45, 0, 1, 65, 0x10, 3, 0, 1, 0],
+        ]) {
+          expect(
+            () => record.payload = Uint8List.fromList(bytes),
+            throwsFormatException,
+          );
+          expect(record.ssid, 'old');
+        }
+      },
+    );
+
     group('decode real payloads', () {
       test('js-nfc-wifi-parser payload', () {
         final payload = Uint8List.fromList([
@@ -192,7 +230,7 @@ void main() {
           0x10,
           0x0E,
           0x00,
-          0x25,
+          0x1c,
           0x10,
           0x26,
           0x00,
@@ -236,7 +274,7 @@ void main() {
           0x10,
           0x0E,
           0x00,
-          0x45,
+          0x37,
           0x10,
           0x26,
           0x00,
