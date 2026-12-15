@@ -1039,9 +1039,7 @@ class BluetoothLowEnergyRecord extends BluetoothRecord {
   set roleCapabilities(String? value) {
     if (leRoleList.contains(value)) {
       int index = leRoleList.indexOf(value!);
-      var bytes = <int>[0];
-      bytes.add(index);
-      attributes[EIRType.LERole] = Uint8List.fromList(bytes);
+      attributes[EIRType.LERole] = Uint8List.fromList([index]);
     } else {
       throw ArgumentError("Role capability $value is undefined");
     }
@@ -1101,9 +1099,9 @@ class BluetoothLowEnergyRecord extends BluetoothRecord {
 
   String? get appearance {
     if (attributes.containsKey(EIRType.Appearance)) {
-      if (attributes[EIRType.Appearance]!.length != 4) {
+      if (attributes[EIRType.Appearance]!.length != 2) {
         throw FormatException(
-          "Appearance attribute must be 4 bytes, "
+          "Appearance attribute must be 2 bytes, "
           "got ${attributes[EIRType.Appearance]!.length}",
         );
       }
@@ -1134,7 +1132,7 @@ class BluetoothLowEnergyRecord extends BluetoothRecord {
     }
     attributes[EIRType.Appearance] = ByteUtils.intToBytes(
       index,
-      4,
+      2,
       endianness: Endianness.Little,
     );
   }
@@ -1210,11 +1208,26 @@ class BluetoothLowEnergyRecord extends BluetoothRecord {
 
   @override
   set payload(Uint8List? payload) {
-    var stream = ByteStream(payload!);
+    final stream = ByteStream(payload!);
+    final next = <EIRType?, Uint8List>{};
     while (!stream.isEnd()) {
-      var length = stream.readByte();
-      var data = stream.readBytes(length);
-      attributes[EIR.numTypeMap[data[0]]] = data.sublist(1);
+      final length = stream.readByte();
+      if (length == 0 || length > stream.unreadLength) {
+        throw const FormatException('Invalid Bluetooth LE attribute length');
+      }
+      final type = EIR.numTypeMap[stream.readByte()];
+      final value = stream.readBytes(length - 1);
+      final expected = switch (type) {
+        EIRType.LERole => 1,
+        EIRType.Appearance => 2,
+        EIRType.LEBluetoothDeviceAddress => 7,
+        _ => value.length,
+      };
+      if (value.length != expected) {
+        throw FormatException('Invalid length for $type');
+      }
+      next[type] = value;
     }
+    attributes = next;
   }
 }
