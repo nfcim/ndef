@@ -9,6 +9,20 @@ enum Endianness {
   Little,
 }
 
+/// A range of integers from [start] to [end].
+class IntRange {
+  const IntRange(this.start, this.end);
+
+  /// The lowest value in the range.
+  final int start;
+
+  /// The highest value in the range.
+  final int end;
+
+  /// Whether [value] is in the range, including [start] and [end].
+  bool contains(int value) => start <= value && value <= end;
+}
+
 /// Utility class to play with raw bytes.
 ///
 /// Provides static methods for converting between bytes, integers, hex strings,
@@ -167,6 +181,20 @@ extension BytesConvert on Uint8List {
   /// Returns a reversed copy of the bytes.
   Uint8List toReverse() {
     return Uint8List.fromList(reversed.toList());
+  }
+}
+
+/// Extension methods for matching the start of a byte list.
+extension BytesStartsWith on Uint8List {
+  /// Whether this list begins with [prefix].
+  bool startsWith(List<int> prefix) {
+    if (length < prefix.length) return false;
+
+    for (var i = 0; i < prefix.length; i++) {
+      if (this[i] != prefix[i]) return false;
+    }
+
+    return true;
   }
 }
 

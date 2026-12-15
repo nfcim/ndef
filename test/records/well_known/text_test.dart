@@ -63,7 +63,8 @@ void main() {
       var record = decodePartialNdefMessage(
         TypeNameFormat.nfcWellKnown,
         Uint8List.fromList([0x54]),
-        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFE, 0xFF, 0xFE, 0xFF, 0x00, 0x48]),
+        Uint8List.fromList(
+            [0x82, 0x65, 0x6E, 0xFE, 0xFF, 0xFE, 0xFF, 0x00, 0x48]),
       ) as TextRecord;
 
       expect(record.text, '\uFEFFH');
@@ -75,7 +76,8 @@ void main() {
       var record = decodePartialNdefMessage(
         TypeNameFormat.nfcWellKnown,
         Uint8List.fromList([0x54]),
-        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFF, 0xFE, 0x48, 0x00, 0x69, 0x00]),
+        Uint8List.fromList(
+            [0x82, 0x65, 0x6E, 0xFF, 0xFE, 0x48, 0x00, 0x69, 0x00]),
       ) as TextRecord;
 
       expect(record.text, 'Hi');
@@ -105,12 +107,25 @@ void main() {
       expect(record.text, '\uFF21i');
     });
 
-    test('decode UTF-16 with a high surrogate not followed by a low one throws', () {
+    test('decode UTF-16 with a high surrogate not followed by a low one throws',
+        () {
       expect(
         () => decodePartialNdefMessage(
           TypeNameFormat.nfcWellKnown,
           Uint8List.fromList([0x54]),
           Uint8List.fromList([0x82, 0x65, 0x6E, 0xD8, 0x00, 0x00, 0x41]),
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('decode UTF-16 with an unpaired low surrogate throws', () {
+      // Text is DC 00, a low surrogate with no high surrogate before it.
+      expect(
+        () => decodePartialNdefMessage(
+          TypeNameFormat.nfcWellKnown,
+          Uint8List.fromList([0x54]),
+          Uint8List.fromList([0x82, 0x65, 0x6E, 0xDC, 0x00]),
         ),
         throwsFormatException,
       );
@@ -133,7 +148,8 @@ void main() {
       var record = decodePartialNdefMessage(
         TypeNameFormat.nfcWellKnown,
         Uint8List.fromList([0x54]),
-        Uint8List.fromList([0x82, 0x65, 0x6E, 0xFE, 0xFF, 0xD8, 0x3D, 0xDE, 0x01]),
+        Uint8List.fromList(
+            [0x82, 0x65, 0x6E, 0xFE, 0xFF, 0xD8, 0x3D, 0xDE, 0x01]),
       ) as TextRecord;
 
       expect(record.text, '\u{1F601}');
