@@ -312,7 +312,7 @@ class NDEFRecord {
       );
     }
     if (record.maxPayloadLength != null &&
-        payload.length < record.maxPayloadLength!) {
+        payload.length > record.maxPayloadLength!) {
       throw ArgumentError(
         "Payload length must be <= ${record.maxPayloadLength}",
       );
@@ -327,6 +327,9 @@ class NDEFRecord {
   /// Decode a NDEF [NDEFRecord] from part of [ByteStream].
   static NDEFRecord decodeStream(ByteStream stream, TypeFactory typeFactory) {
     var flags = NDEFRecordFlags(data: stream.readByte());
+    if (flags.TNF == 7) {
+      throw FormatException("Reserved TNF value 7");
+    }
 
     int typeLength = stream.readByte();
     int payloadLength;

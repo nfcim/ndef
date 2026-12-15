@@ -35,6 +35,9 @@ List<NDEFRecord> decodeRawNdefMessage(
   Uint8List data, {
   TypeFactory typeFactory = NDEFRecord.defaultTypeFactory,
 }) {
+  if (data.isEmpty) {
+    throw FormatException("An NDEF message must contain at least one record");
+  }
   var records = <NDEFRecord>[];
   var stream = ByteStream(data);
   while (!stream.isEnd()) {
@@ -47,6 +50,9 @@ List<NDEFRecord> decodeRawNdefMessage(
       if (record.flags.MB) {
         throw FormatException("MB flag is set in middle record");
       }
+    }
+    if (record.flags.ME && !stream.isEnd()) {
+      throw FormatException("Unexpected data after the last record");
     }
     records.add(record);
   }
@@ -77,22 +83,14 @@ Uint8List encodeNdefMessage(
   List<NDEFRecord> records, {
   bool canonicalize = true,
 }) {
-  if (records.isEmpty) {
-    return Uint8List(0);
-  }
-
-  for (var r in records) {
-    r.flags.resetPositionFlag();
-  }
-
-  if (canonicalize) {
-    records.first.flags.MB = true;
-    records.last.flags.ME = true;
-  }
-
   var encoded = <int>[];
-  for (var r in records) {
-    encoded.addAll(r.encode());
+  for (var i = 0; i < records.length; i++) {
+    final record = records[i];
+    if (canonicalize) {
+      record.flags.MB = i == 0;
+      record.flags.ME = i == records.length - 1;
+    }
+    encoded.addAll(record.encode());
   }
 
   return Uint8List.fromList(encoded);
