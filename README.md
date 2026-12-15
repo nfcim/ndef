@@ -7,6 +7,7 @@
 
 * NFC Well-known Records (TNF 1 / `urn:nfc:wkt:`), with:
   * Text (class `T`)
+  * Device information (class `Di`)
   * URI with well-known prefix (class `U`)
   * Digital signature (class `Sig`)
   * Smart poster (class `Sp`), including sub-record:
@@ -17,6 +18,8 @@
 * Media Records (TNF 2, containing MIME data), with:
   * Bluetooth easy pairing (class `application/vnd.bluetooth.ep.oob`)
   * Bluetooth low energy (class `application/vnd.bluetooth.le.oob`)
+  * Wi-Fi Simple Configuration (class `application/vnd.wfa.wsc`)
+  * vCard contacts (class `text/vcard`)
 * Absolute URI Records (TNF 3)
 * External Records (TNF 4 / `urn:nfc:ext:`), with:
   * Android application record (class `android.com:pkg`)
@@ -28,35 +31,43 @@
 
 ## Usage
 
+Version 0.5.0 requires Dart 3.11 or later. Install the package with `dart pub add ndef`.
+
 ```dart
 import 'package:ndef/ndef.dart' as ndef;
+import 'package:ndef/utilities.dart';
 
-// encoding
-var uriRecord = new ndef.UriRecord.fromString("https://github.com/nfcim/ndef");
-var textRecord = new ndef.TextRecord(text: "Hello");
-var encodedUriRecord = uriRecord.encode().toHexString(); /// encode a single record, and use our extension method on [Uint8List]
-var encodedAllRecords = ndef.encodeNdefMessage([uriRecord, textRecord]).toHexString(); // encode several records as a message
+void main() {
+  final uri = ndef.UriRecord.fromString('https://github.com/nfcim/ndef');
+  final text = ndef.TextRecord(language: 'en', text: 'Hello');
+  final contact = ndef.VCardRecord(
+    formattedName: 'Jane Smith',
+    name: ndef.VCardName(givenName: 'Jane', familyName: 'Smith'),
+    emails: ['jane@example.com'],
+  );
 
-// decoding
-var encodedTextRecord = "d1010f5402656e48656c6c6f20576f726c6421";
-var decodedRecords = ndef.decodeRawNdefMessage(encodedTextRecord.toBytes());
-assert(decodedRecords.length == 1);
-if (decodedRecords[0] is ndef.TextRecord) {
-  assert(decodeRecords[0].text == "Hello");
-}  else {
-  // we will not reach here
+  // Encode a complete message and read it back.
+  final message = ndef.encodeNdefMessage([uri, text, contact]);
+  print(message.toHexString());
+  final records = ndef.decodeRawNdefMessage(message);
+  print((records[1] as ndef.TextRecord).text); // Hello
+  print((records[2] as ndef.VCardRecord).formattedName); // Jane Smith
+
+  // Changes to the fields update the payload and vice versa.
+  final original = uri.payload!;
+  uri.content = 'github.com/nfcim/flutter_nfc_kit';
+  print(uri.payload!.toHexString());
+  uri.payload = original;
+  print(uri.uri); // https://github.com/nfcim/ndef
+
+  // Some NFC APIs provide the record fields separately.
+  final record = ndef.decodePartialNdefMessage(
+    ndef.TypeNameFormat.nfcWellKnown,
+    uri.type!,
+    original,
+  );
+  print((record as ndef.UriRecord).uri);
 }
-
-// data-binding (by implementing payload as dynamic getter / setter)
-var origPayload = uriRecord.payload!;
-print(origPayload.toHexString());
-uriRecord.content = "github.com/nfcim/flutter_nfc_kit";
-print(uriRecord.payload!.toHexString()); // changed
-uriRecord.payload = origPayload;
-print(uriRecord.content); // changed back
-
-// decoding by providing parts of a record
-var partiallyDecodedUrlRecord = ndef.decodePartialNdefMessage(ndef.TypeNameFormat.nfcWellKnown, utf8.encode("U"), origPayload, id: Uint8List.fromList([0x1, 0x2]));
 ```
 
 See [example code](example/lib/main.dart) for a more complete example.
