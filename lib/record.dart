@@ -349,7 +349,9 @@ class NDEFRecord {
     }
     final untyped =
         tnf == TypeNameFormat.empty || tnf == TypeNameFormat.unknown;
-    if (type.isEmpty != untyped) {
+    if (type.isEmpty != untyped ||
+        type.length > 255 ||
+        (id?.length ?? 0) > 255) {
       throw NdefFormatException('Invalid type length for $tnf', typeOffset);
     }
     if (tnf == TypeNameFormat.empty && (id != null || payload.isNotEmpty)) {
@@ -392,6 +394,18 @@ class NDEFRecord {
 
   /// Read one logical record, reassembling chunks before decoding the payload.
   static NDEFRecord decodeStream(ByteStream stream, TypeFactory typeFactory) {
+    try {
+      return _readRecord(stream, typeFactory);
+    } on RangeError catch (e) {
+      throw NdefFormatException(
+        'Truncated record',
+        stream.readLength,
+        cause: e,
+      );
+    }
+  }
+
+  static NDEFRecord _readRecord(ByteStream stream, TypeFactory typeFactory) {
     final start = stream.readLength;
     final first = NDEFRecordFlags(data: stream.readByte());
     if (first.TNF >= TypeNameFormat.unchanged.index) {
@@ -492,9 +506,9 @@ class NDEFRecord {
     final result = BytesBuilder(copy: false);
     var pos = 0;
     do {
-      final end = chunkSize == null
+      final end = chunkSize == null || chunkSize >= encodedPayload.length - pos
           ? encodedPayload.length
-          : (pos + chunkSize).clamp(pos, encodedPayload.length);
+          : pos + chunkSize;
       final first = pos == 0;
       final length = end - pos;
       final header = NDEFRecordFlags()

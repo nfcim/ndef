@@ -18,23 +18,26 @@ export 'record.dart';
 export 'records/absolute_uri.dart';
 export 'records/external/android_application.dart';
 export 'records/external/external.dart';
-export 'records/media/calendar.dart';
 export 'records/media/bluetooth.dart';
+export 'records/media/calendar.dart';
 export 'records/media/mime.dart';
 export 'records/media/vcard.dart';
 export 'records/media/wifi.dart';
-export 'records/well_known/opaque.dart';
-export 'records/well_known/wlc.dart';
-export 'records/well_known/tnep.dart';
 export 'records/well_known/device_info.dart';
 export 'records/well_known/handover.dart';
+export 'records/well_known/opaque.dart';
 export 'records/well_known/signature.dart';
 export 'records/well_known/smart_poster.dart';
 export 'records/well_known/text.dart';
+export 'records/well_known/tnep.dart';
 export 'records/well_known/uri.dart';
 export 'records/well_known/well_known.dart';
+export 'records/well_known/wlc.dart';
 
-/// Decode raw NDEF messages (containing at least one [NDEFRecord]) from byte array
+/// Decode one NDEF message. Physical chunks are joined before invoking [typeFactory].
+///
+/// Throws [NdefFormatException] for malformed input. Its offset identifies the
+/// offending header field or the start of the malformed type or payload.
 List<NDEFRecord> decodeRawNdefMessage(
   Uint8List data, {
   TypeFactory typeFactory = NDEFRecord.defaultTypeFactory,
@@ -43,16 +46,7 @@ List<NDEFRecord> decodeRawNdefMessage(
   final stream = ByteStream(data);
   while (!stream.isEnd()) {
     final start = stream.readLength;
-    final NDEFRecord record;
-    try {
-      record = NDEFRecord.decodeStream(stream, typeFactory);
-    } on RangeError catch (e) {
-      throw NdefFormatException(
-        'Truncated record',
-        stream.readLength,
-        cause: e,
-      );
-    }
+    final record = NDEFRecord.decodeStream(stream, typeFactory);
     if (record.flags.MB != records.isEmpty) {
       throw NdefFormatException('Invalid message begin flag', start);
     }
@@ -93,17 +87,20 @@ Uint8List encodeNdefMessage(
   bool canonicalize = true,
   int? chunkSize,
 }) {
-  var encoded = <int>[];
+  if (chunkSize != null && chunkSize <= 0) {
+    throw ArgumentError.value(chunkSize, 'chunkSize', 'Must be positive');
+  }
+  final encoded = BytesBuilder(copy: false);
   for (var i = 0; i < records.length; i++) {
     final record = records[i];
     if (canonicalize) {
       record.flags.MB = i == 0;
       record.flags.ME = i == records.length - 1;
     }
-    encoded.addAll(
+    encoded.add(
       chunkSize == null ? record.encode() : record.encodeChunked(chunkSize),
     );
   }
 
-  return Uint8List.fromList(encoded);
+  return encoded.takeBytes();
 }

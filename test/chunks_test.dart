@@ -9,6 +9,38 @@ class _Custom extends ExternalRecord {
 }
 
 void main() {
+  test('partial records and direct stream reads report format errors', () {
+    expect(
+      () => decodePartialNdefMessage(
+        TypeNameFormat.unknown,
+        Uint8List(0),
+        Uint8List(0),
+        id: Uint8List(256),
+      ),
+      throwsA(isA<NdefFormatException>()),
+    );
+    expect(
+      () => NDEFRecord.decodeStream(
+        ByteStream('d100'.toBytes()),
+        NDEFRecord.defaultTypeFactory,
+      ),
+      throwsA(isA<NdefFormatException>()),
+    );
+  });
+
+  test('all truncated prefixes of a chunked message are rejected', () {
+    final bytes = encodeNdefMessage([
+      EmptyRecord(),
+      TextRecord(text: 'hello 世界'),
+    ], chunkSize: 2);
+    for (var i = 0; i < bytes.length; i++) {
+      expect(
+        () => decodeRawNdefMessage(bytes.sublist(0, i)),
+        throwsA(isA<NdefFormatException>()),
+        reason: 'length $i',
+      );
+    }
+  });
   test('empty and unknown records have no type', () {
     expect(encodeNdefMessage([NDEFRecord()]), 'd00000'.toBytes());
     final bytes = '9000005d000201aa0102'.toBytes();
